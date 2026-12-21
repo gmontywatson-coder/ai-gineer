@@ -1,0 +1,13 @@
+{
+  "name": "ai-gineer",
+  "owner": {
+    "name": "AI-gineer"
+  },
+  "plugins": [
+    {
+      "name": "ai-gineer",
+      "source": "./",
+      "description": "Spec-first Claude CAD (build123d) with checks, named STEP drops and an Onshape collaboration loop."
+    }
+  ]
+}

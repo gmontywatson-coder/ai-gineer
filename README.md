@@ -1,0 +1,53 @@
+# AI-gineer: a Claude Code plugin for team CAD that ends up in Onshape
+
+Claude builds parts as code (build123d) from one SPEC, checks them, looks at previews, and writes named
+STEP files. The team imports or updates them in one shared Onshape "Claude source" document per module
+(no API calls), versions each drop, and derives parts from those versions into the design documents.
+Comments, branches, assemblies and drawings stay in Onshape.
+
+## What is inside
+- `skills/ai-gineer/SKILL.md`: the workflow (intake questions first, SPEC, section by section, check and look
+  with a part-quality gate and a second pass, drop, report).
+- `skills/ai-gineer/lib/aigineer/`: the library: involute spur gears with backlash thinning, simplified
+  gear/pulley disks, HTD/GT2 pulleys with flanges, belt space claims and stock-length centre
+  distances, bearings as races, stock-length screws, the part registry (names with material suffix,
+  BOM, mass/CG), clearance check at nominal and worst case, STEP export at true size, change manifest,
+  PNG previews, and a FeatureScript file that turns SPEC numbers into Onshape variables. Also: true arcs
+  and splines for every curve, vendor STEP import, real-bearing rules, quick strength sizing, and a
+  part-quality gate (faceted curves, knife edges, leftovers, thin walls, torque transfer, sources,
+  safety factor (under 1 fails, 1 to 2 for review), carried-over features, function trace), DFM checks
+  per process (inside corners, die casting and injection molding: draft inside and out, undercuts, walls by alloy, fillets, cores and as-cast tolerances; deep holes, setups, plate and sheet-metal hole rules, unmodified vendor
+  parts), GD&T callouts written to DRAWINGS.md, and system checks (service paths and linkage travel by sweep,
+  frame-interface holes, open space, decided sizes).
+- `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
+  DFM, molding, process selection, good-part references, and a knowledge index loaded on demand. No project's
+  constraints live here; each project keeps its own `CONSTRAINTS.md`.
+- `skills/ai-gineer/templates/`: SPEC, section, intake and constraints templates.
+- `commands/`: `/cad-intake`, `/cad-new-module`, `/cad-build`, `/cad-drop`.
+- `agents/cad-section-builder.md`: a subagent for building sections in parallel.
+- `examples/idler_gear/`: a self-contained example and test (an idler gear on two bearings between two gears).
+  Run `python3 examples/idler_gear/build.py`; output goes to `examples/idler_gear/out/` (git-ignored).
+
+## Install in Claude Code (full plugin)
+1. In Claude Code: `/plugin marketplace add gmontywatson-coder/ai-gineer`, then `/plugin install ai-gineer@ai-gineer`.
+   If the repo is private, you need read access and stored git credentials (`gh auth login`, then `gh auth setup-git`,
+   or a GitHub SSH key in ssh-agent; without one, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`).
+2. `python3 -m pip install build123d matplotlib` (Python 3.10+). Optional: OCP CAD Viewer in VS Code.
+
+## Install in claude.ai and the Claude apps (the skill only)
+Zip the `skills/ai-gineer` folder, then on claude.ai open Plugins in the sidebar (claude.ai/plugins), Add, Upload plugin.
+Code execution must be on (Settings > Capabilities). Ask in any chat: "Use the ai-gineer skill to ...".
+The slash commands and the section-builder subagent are Claude Code features; elsewhere the skill runs the same steps.
+
+## Daily loop
+`/cad-intake gearbox` (a design-review interrogation, then a restatement; send vendor STEPs) -> `/cad-new-module gearbox`
+-> edit SPEC -> `/cad-build gearbox/gears` -> review PNGs and report -> `/cad-drop gearbox`
+-> import/Update + Version in Onshape -> teammates comment on the version -> Claude edits SPEC/section ->
+next drop. Keep the module code in git so changes go through branches and pull requests.
+
+## Onshape API
+Nothing in this plugin calls Onshape. Use the Onshape FeatureScript MCP only for reusable custom
+features, and only when the account owner agrees to spend API calls.
+
+## License
+MIT. See `LICENSE`.

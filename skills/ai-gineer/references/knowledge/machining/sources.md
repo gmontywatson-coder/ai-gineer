@@ -1,0 +1,213 @@
+# Sources for the machining knowledge pack
+
+Read on Dec 17, 2026. Every rule in rules.md, checks.md and selection.md carries one or more tags like [M2] or [G19];
+the tag maps to the URL below. Everything is paraphrased; no guide is copied. Tags: M = milling and router DFM,
+T = turning and stock, G = GD&T, fits and tolerancing, F = FRC limited shop. (est) in the rules means the number is
+derived, a forum figure, or recalled rather than read on a page.
+
+## M: milling, router, materials
+- M1 https://www.hubs.com/knowledge-base/how-design-parts-cnc-machining/
+- M2 https://www.protolabs.com/services/cnc-machining/cnc-milling/design-guidelines/
+- M3 https://www.hubs.com/knowledge-base/sharp-corners-in-cnc-machining
+- M4 https://www.hubs.com/knowledge-base/reducing-cnc-machining-costs-13-design-tips/
+- M5 https://people.wallawalla.edu/~ralph.stirling/classes/engr480/examples/nvx/NVX/Helpful%20Docs/Xometry_DesignGuide_CNCMachining.pdf (Xometry CNC design guide)
+- M6 https://www.xometry.com/resources/machining/cnc-machining-optimizing-internal-corner-radii/
+- M7 https://blog.fictiv.com/specifications/cnc-machining
+- M8 https://sendcutsend.com/CNC-guidelines
+- M9 https://www.protolabs.com/resources/blog/aluminum-alloys-comparison/
+- M10 https://www.hubs.com/knowledge-base/3-axis-vs-5-axis-cnc/
+- M11 https://www.protolabs.com/resources/design-tips/mastering-complex-features-on-machined-parts/
+- M12 https://Protolabs.com/media/1020108/cnc_design_essentials_wp_18.pdf
+- M13 https://www.protolabs.com/resources/design-tips/how-to-reduce-cnc-machining-costs/
+- M14 https://www.harveyperformance.com/in-the-loupe/undercutting-end-mills/
+- M15 https://www.protolabs.com/resources/blog/what-is-3-2-axis-cnc-machining/
+- M16 https://portlandcnc.squarespace.com/blog/2018/3/tackling-internal-corners-on-a-cnc-router?format=amp
+- M17 https://engineersedge.com/manufacturing/drill-mechanical-tolerances.htm
+- M18 https://web.mae.ufl.edu/designlab/Lab%20Resources/ReamingTips.pdf
+- M19 https://www.xometry.com/resources/machining/thread-milling-vs-tapping
+- M20 https://blog.misumiusa.com/helicoil-tap-and-drill-size-chart/
+- M21 https://www.xometry.com/resources/machining/drill-bit-tips-tricks/
+- M22 https://www.efunda.com/processes/machining/drill_design.cfm
+- M23 https://www.protolabs.com/resources/blog/cnc-hole-design-through-blind-tapped-and-more/
+- M24 https://www.xometry.com/resources/machining/cnc-machining-thin-walls/
+- M25 https://www.nord-lock.com/insights/bolting-tips/2015/the-experts-thread-engagement-in-a-tapped-hole/
+- M26 https://web.mae.ufl.edu/designlab/Lab%20Assignments/EML2322L%20Fastener%20Reference%20Guide.pdf
+- M27 https://www.purdue.edu/bidc/resources/metal-working/workholding/
+- M28 https://docs.wcproducts.com/welcome/frc-build-system/hardware-and-tools/machines-and-tools
+- M29 https://cdn.shopify.com/s/files/1/1558/5651/files/Aluminum-O-Flute-Speed-Chart-v9.pdf
+- M30 https://cdn.shopify.com/s/files/1/1558/5651/files/Plastic-O-Flute-Speed-Chart-v9.pdf
+- M31 https://portlandcnc.squarespace.com/blog/2019/4/how-to-cut-aluminum-on-a-cnc-router
+- M32 https://www.curbellplastics.com/services-capabilities/fabrication-machined-parts/plastic-machining-guidelines/plastic-milling-machining-guidelines/
+- M33 https://frcteam3255.github.io/FRC-Mechanical-Guide/Stock/Sheet%20Metal.html
+- M34 https://www.hubs.com/knowledge-base/selecting-materials-cnc-machining-25-materials-compared
+- M35 https://industrialmetalservice.com/metal-university/choosing-an-aluminum-grade-thats-right-for-your-machining-process/
+- M36 https://upmet.com/products/aluminum/mic-6
+- M37 https://www.anodizing.org/anodizing-reference-guide/
+- M38 https://matweb.com/reference/anodize.aspx
+- M39 https://blog.fictiv.com/finishes/anodizing
+- M40 https://www.finishing.com/433/01.shtml
+- M41 https://engineeringtoolbox.com/amp/machinability-metals-d_1450.html
+- M42 https://www.fictiv.com/articles/the-many-types-of-steel-and-what-you-should-know-about-cnc-machining-them
+
+## T: turning, mill-turn, Swiss, stock
+- T1 https://www.protolabs.com/services/cnc-machining/cnc-turning/design-guidelines/
+- T2 https://protolabs.com/resources/design-tips/cnc-turning
+- T4 https://www.protolabs.com/en-gb/resources/design-tips/threading-considerations-for-cnc-machining/
+- T7 https://www.xometry.com/capabilities/cnc-turning-service/
+- T8 https://www.xometry.com/resources/machining/swiss-machining
+- T9 https://www.fictiv.com/cnc-machining-service/cnc-turning
+- T10 https://www.wevolver.com/article/best-practices-designing-for-cnc-turning
+- T11 https://www.3erp.com/blog/how-to-design-cnc-turned-parts/
+- T12 https://cimindustry.com/canadianmetalworking/article/metalworking/finding-the-right-support-in-long-part-turning
+- T13 https://mmsonline.com/articles/consider-ld-when-choosing-a-lathe-for-small-parts
+- T14 https://www.eng-tips.com/threads/lathe-re-chucking.402646/latest
+- T15 https://eng-tips.com/threads/standard-allowances-on-bar-stock-o-d-length.125462
+- T16 https://focusedonmachining.squarespace.com/blog/6-dfm-tips-for-cnc-turned-parts?format=amp
+- T17 https://s3.amazonaws.com/s3.cnccookbook.com/CCCNCDesignForManufacturingDFM.htm
+- T18 https://www.rotorclip.com/wp-content/uploads/2023/06/sh.pdf
+- T19 https://www.albanycountyfasteners.com/media/df/82/01/1764613315/retaining-ring-groove-chart.pdf
+- T20 https://pmpa.org/?p=3928
+- T21 https://en.wikipedia.org/wiki/Undercut_(turning)
+- T22 https://engineersedge.com/mechanical,045tolerances/machined_tool_relief_grooves_15414.htm
+- T23 https://www.manualsdir.com/manuals/798260/heidenhain-sw-54843x-03.html?page=619 (DIN 509 table)
+- T24 https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/14-2000.html
+- T25 https://www.nsk.com/content/dam/nsk/am/en_us/documents/bearings-americas/TI%20Design%20of%20Shafts%20and%20Housings.pdf
+- T26 https://www.cimco.com/documentation/online/cncbook/en/Ch08_InsertDesignations.html
+- T27 https://www.mmc-carbide.com/permanent/courses/85/tool-overhand-and-ld.html
+- T28 https://allsealsinc.com/pdfs/Static-oring-glands.pdf
+- T29 https://www.machinedesign.com/archive/article/21831730/shaft-keys-101
+- T30 https://productionmachining.com/articles/cnc-broaching-with-a-driven-broach-head
+- T31 https://www.polygonsolutions.com/typical-pre-drill-pilot-hole-sizes
+- T32 https://jiga.io/articles/knurling-for-production-parts/
+- T33 https://littlemachineshop.com/1230
+- T34 https://ctemag.com/node/41821
+- T35 https://openwa.pressbooks.pub/intromachining1/chapter/wa3-6/
+- T36 https://www.onlinemetals.com/en/aluminum-tolerances
+- T37 https://www.onlinemetals.com/en/buy/aluminum-round-bar-6061
+- T38 https://www.onlinemetals.com/en/cold-roll-steel-tolerances
+- T39 https://www.onlinemetals.com/en/tool-steel-tolerances
+- T40 https://www.onlinemetals.com/en/buy/aluminum-round-tube-6061-t6-drawn
+- T41 https://www.mcmaster.com/products/aluminum/tolerance-rating~oversized/
+- T42 https://www.mcmaster.com/aluminum-sheets/material~aluminum/material~6061-aluminum
+- T43 https://www.mcmaster.com/products/aluminum/material~aluminum/material~7075-aluminum
+- T44 https://www.mcmaster.com/products/rotary-shafts/material~303-stainless-steel/
+- T45 https://www.mcmaster.com/product/2025K9/
+- T46 https://www.mcmaster.com/product/1463N26/
+- T47 https://shop.hardinge.com/All-Products/Workholding/Collets/Lathe-Collets/5C-Special-Accuracy-Round-Collet/p/5c-special-accuracy-round-collet
+- T48 https://revrobotics.com/.5in-Rounded-Hex-Shafts
+- T49 https://www.idesignsol.com/ThunderHex-Stock-36-inches
+- T50 https://docs.wcproducts.com/frc-build-system/hardware-and-tools/hardware
+- T51 https://www.andymark.com/am-2291-3
+- T52 https://andymark.com/products/1-2-in-steel-hex-shaft-stock
+
+## G: GD&T, fits, tolerancing, finish, drawings
+- G1 https://www.nsk.com/tools-resources/abc-bearings/fits-and-internal-clearance/
+- G2 https://www.gdandtbasics.com/?p=9816 (fixed fastener)
+- G3 https://fac.ksu.edu.sa/sites/default/files/fits_us_tables_ansi_b4.1-1967_r1987.pdf (ANSI B4.1 tables)
+- G4 https://www.firgelliauto.com/blogs/engineering-calculators/floating-fastener-calculator-gd-t-position
+- G5 https://qualitymag.com/articles/90752-gdt-workshop-datum-feature-selection-and-use
+- G6 https://help.autodesk.com/cloudhelp/2025/ENU/Inventor-Help/files/GUID-C6E1640B-55C9-42CC-ADEE-7785D72D3704.htm (shaft fits)
+- G7 https://help.autodesk.com/cloudhelp/2025/ENU/Inventor-Help/files/GUID-AF93AE01-96A2-4B0F-9C7A-FF9EE708356B.htm (housing fits)
+- G8 https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/9-3000.html
+- G9 https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/14-1000.html
+- G10 https://engineersedge.com/dowel_pin.htm
+- G11 https://wmberg.com/resources/blogs/dowel-pin-design-guide
+- G12 https://product.minebeamitsumi.com/en/technology/bearing/ballbearings_cat-3_004-11.html
+- G13 https://en.wikipedia.org/wiki/IT_Grade
+- G14 https://protolabs.com/resources/design-tips/fine-tuning-tolerances-for-cnc-machined-parts
+- G15 https://www.xometry.com/manufacturing-standards/
+- G16 https://www.wevolver.com/article/tolerance-stack-up-analysis-worst-case-vs-rss-methods
+- G17 https://roymech.org/Useful_Tables/ISO_Tolerances.html
+- G18 https://www.gdandtbasics.com/projected-tolerance-zone
+- G19 https://www.mitutoyo.com/webfoo/wp-content/uploads/ASME_Y14.5-2018_Salsbury.pdf
+- G20 https://blog.misumiusa.com/gdt-tolerances-hole-and-shaft-fits/
+- G21 https://www.gdandtbasics.com/?p=2598 (MMC, bonus, virtual condition)
+- G22 https://mmsonline.com/columns/never-forget-the-basics
+- G23 https://www.keyence.com/blog/surface-finish-symbols-and-chart.jsp
+- G24 https://applerubber.com/seal-design-guide/seal-types-and-gland-design/surface-finishes
+- G25 https://www.finishing.com/173/84.shtml
+- G26 https://www.finishing.com/303/57.shtml
+- G27 https://www.nasa.gov/wp-content/uploads/2023/03/prc-5006-current.pdf (NASA hard anodize process spec)
+- G28 https://www.faro.com/en/Resource-Library/Article/gd-t-in-precision-engineering-diamond-pins-for-precision-location
+- G29 https://gdtseminars.com/2008/05/13/title-block-tolerances-and-gdt/
+- G30 https://blog.misumiusa.com/tech-spotlight-locating-pins-how-they-are-used/
+- G31 https://gtri.gatech.edu/pdfs/MSD_Drafting_Standards_for_GTRI_9_1_2011_updated_12_16.pdf
+- G32 https://web.mae.ufl.edu/designlab/Lab%20Assignments/EML2322L-Tolerances.pdf
+- G33 https://www.engineeringtoolbox.com/machine-processes-tolerance-grades-d_1367.html
+- G34 https://mcgill.ca/engineeringdesign/step-step-design-process/basics-graphics-communication/principles-tolerancing
+- G35 https://www.thefabricator.com/thefabricator/article/cadcamsoftware/drafting-a-default-tolerancing-standard-for-cad-drawings
+- G36 https://www.pacamor.com/?p=2210
+- G37 https://www.faro.com/en/Resource-Library/Article/understanding-composite-positional-tolerances-in-gd-t
+- G38 https://web.njit.edu/~sengupta/datums5.htm
+- G39 https://simplybearings.co.uk/shop/Info-Pages-ISO-Limits/c4746_4779/index.html (ISO limit tables)
+- G40 https://www.wevolver.com/article/h7-tolerance-explained-iso-286-hole-tolerance-charts
+- G41 https://www.wevolver.com/article/gdt-explained-symbols-datums-and-tolerances
+- G42 https://www.oibearing.com/blogs/news/cast-iron-vs-aluminum-navigating-thermal-expansion-in-motor-bearings-design
+- G43 https://open-exam-prep.com/study-guides/asme-gdtp-technologist/ch8/projected-zones-fasteners
+- G44 https://www.xometry.com/resources/machining/what-every-designer-needs-to-know-about-cnc-part-tolerances
+- G45 https://hubs.com/knowledge-base/cnc-machining-iso-based-tolerances-and-finishes
+- G46 https://sendcutsend.com/faq/what-is-your-cut-tolerance/
+- G47 https://sendcutsend.com/blog/how-to-add-precision-to-your-sheet-metal-parts/
+- G48 https://www.omax.com/en/media-center/tips/waterjet-cutting-tolerances-optimization/
+- G49 https://www.modusadvanced.com/resources/blog/precision-machining-processes-tolerance-thresholds-and-process-selection-logic
+- G50 https://www.gdandtbasics.com/?p=2766 (profile of a surface)
+- G51 https://www.rapiddirect.com/blog/waterjet-cutting-tolerances/
+- G52 https://www.xometry.com/resources/machining/sulfuric-acid-anodizing/
+
+## F: FRC limited shop and outsourcing
+- F1 https://www.chiefdelphi.com/uploads/short-url/mmcLK2J9cJKjAQKPJp6MQleA3A7.pdf (team 2485 CAM standards)
+- F2 https://www.chiefdelphi.com/uploads/short-url/zMjMKJU62iNxFG6U0jHDFYQcwhm.pdf (team 7407 router guide)
+- F4 https://sendcutsend.com/?p=89747 (bridging and edge distance)
+- F5 https://sendcutsend.com/faq/what-are-best-practices-for-minimum-geometry/
+- F6 https://sendcutsend.com/blog/how-to-apply-hole-distance-specifications/
+- F7 https://sendcutsend.com/materials/6061-aluminum
+- F8 https://sendcutsend.com/guidelines/tube-cutting/
+- F9 https://sendcutsend.com/services/waterjet-cutting/
+- F10 https://sendcutsend.com/guidelines/cnc-machining/
+- F11 https://www.avidcnc.com/pro4848-4-x-4-cnc-router-machine-p-1335.html
+- F12 https://www.avidcnc.com/support/troubleshooting/benchtopPro/cadCam/
+- F14 https://docs.wcproducts.com/frc-build-system/systems-structure/framing-and-material
+- F15 https://docs.andymark.com/frc-build/getting-started/structure/frc-structure-standards
+- F16 https://docs.revrobotics.com/ion-build-system/system-standards
+- F17 https://revrobotics.com/content/docs/MAXTube-2x1-0.125in_Wall-Max_Pattern-DR.pdf
+- F19 https://web.mae.ufl.edu/designlab/DFMA%20Tips/DFMA%20Tips.htm
+- F20 https://web.mae.ufl.edu/designlab/Student%20Shop/Student%20Shop%20Design%20Checklist.pdf
+- F21 https://www.chiefdelphi.com/t/frc-machining-bearing-holes/512544
+- F22 https://www.chiefdelphi.com/t/precision-and-cnc-routers/375824
+- F23 https://www.chiefdelphi.com/t/how-to-pocket-aluminum-panels-the-right-way/500469
+- F24 https://www.chiefdelphi.com/t/making-parts-by-hand-how-do-you-do-it/364903
+- F25 https://www.chiefdelphi.com/t/bearing-reamer-fit/413052
+- F26 https://www.chiefdelphi.com/t/cnc-and-tolerances/160122
+- F27 https://www.chiefdelphi.com/t/machining-tolerances-for-hex-bearings/451819
+- F28 https://www.chiefdelphi.com/t/hole-size-guide/485464
+- F29 https://www.chiefdelphi.com/t/close-fit-or-free-fit-best-practice/413045
+- F30 https://www.chiefdelphi.com/t/lathes-in-frc/418669
+- F31 https://www.chiefdelphi.com/t/hex-shafts-and-bearings/90972
+- F32 https://www.chiefdelphi.com/t/tapped-holes-vs-bolt-an-nut/145064?page=2
+- F33 https://www.chiefdelphi.com/t/internal-threads/122759
+- F34 https://www.chiefdelphi.com/t/frc-pocketing/146081?page=3
+- F35 https://www.chiefdelphi.com/t/pocketing-gussets/130624
+- F36 https://www.chiefdelphi.com/t/plate-pocketing-vs-strength/523754
+- F37 https://www.chiefdelphi.com/t/teams-with-cncs-what-end-mills-do-you-use/394598
+- F38 https://www.chiefdelphi.com/t/omio-router-user-instructions/396810
+- F39 https://www.chiefdelphi.com/t/tips-for-cnc-polycarbonate/451318
+- F40 https://www.chiefdelphi.com/t/zeroing-in-cnc-router-for-good-symmetry-on-tube/428469
+- F41 https://www.chiefdelphi.com/t/box-tube-jig-for-cnc-router/355068
+- F42 https://www.chiefdelphi.com/t/chains-belts-and-gears-adders-spacing/386702
+- F43 https://www.chiefdelphi.com/t/frc-4099-the-falcons-2023-build-blog/420328/23
+- F44 https://www.chiefdelphi.com/t/how-does-your-team-access-cnc-machines/476852
+- F45 https://www.chiefdelphi.com/t/designing-and-producing-3d-printed-parts/466812
+- F46 https://www.chiefdelphi.com/t/tips-to-make-your-robot-look-good/104749
+- F47 https://www.chiefdelphi.com/t/aesthetic-robots/144307?page=2
+- F48 https://www.chiefdelphi.com/t/designing-anodized-parts/80777
+- F50 https://www.chiefdelphi.com/t/design-review-tips/508627
+- F51 https://www.chiefdelphi.com/t/progression-of-cad/440533
+- F52 https://sites.google.com/prod/thedropbears.org.au/wiki/sections/mechanical/mechanical-design-standards
+
+## Known source gaps (worth a later pass)
+- Sandvik Coromant pages need JavaScript; turning insert widths and boring-bar reach came from Mitsubishi, JTEKT and
+  NSK instead. The full Rotor Clip groove table did not render; groove sizes came from a distributor chart (T19).
+- No public SKF or Timken inch table for ABEC-1 ring tolerances; normal-class ring tolerances below are recalled (est).
+- ISO s6 and u6 shaft limits were not in the tables read; inch press fits use ANSI FN1 and FN2 instead.
+- No authoritative FRC page for minimum router web width; the 1 to 1.5x thickness figure is SendCutSend's (F4).
+- The NASA RAP design guide PDF did not load in this pass (the plugin already uses it from an earlier copy).

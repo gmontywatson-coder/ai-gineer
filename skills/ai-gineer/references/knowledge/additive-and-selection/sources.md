@@ -1,0 +1,230 @@
+# Sources for additive-and-selection
+
+Every rule in rules.md, checks.md and selection.md ends with a tag that points here. Tags carry a prefix for the
+research set they came from: F = FDM and SLA, P = SLS, MJF, binder jet, bound metal, Markforged fiber and powder
+post-processing, L = metal laser powder bed fusion (LPBF / DMLS), X = process selection, cost and FRC practice.
+(gen) in a rule means no page read for this work gave that number: it is general practice to confirm with the shop.
+All pages were read Dec 17 2026. Rules paraphrase them; nothing is copied whole.
+
+## F: FDM and SLA
+- [F1] Hubs, How to design parts for FDM 3D printing — https://www.hubs.com/knowledge-base/how-design-parts-fdm-3d-printing/
+- [F2] Xometry, Fused Deposition Modeling (FDM) Mini-Guide — https://www.xometry.com/resources/3d-printing/mini-guide-fdm-3d-printing/
+- [F3] Stratasys Direct, FDM Design Guidelines (PDF) — https://www.stratasys.com/siteassets/sdm/content---website-storage/design-guides/dg_sdm_fdm_0725a.pdf
+- [F4] Prusa Knowledge Base, Modeling with 3D printing in mind — https://help.prusa3d.com/article/modeling-with-3d-printing-in-mind_164135
+- [F5] Prusa Knowledge Base, Elephant foot compensation — https://help.prusa3d.com/article/elephant-foot-compensation_114487
+- [F6] UltiMaker, Design for FFF 3D printing: maximize your success — https://ultimaker.com/learn/design-for-fff-3d-printing-maximize-your-success/
+- [F7] Markforged, Composites 3D printing design tips — https://markforged.com/learn/composites-3d-printing-design-tips
+- [F8] Bambu Lab Wiki, XY hole / contour compensation — https://wiki.bambulab.com/en/software/bambu-studio/xy-hole-contour-compensation
+- [F9] Bambu Lab Wiki, 3D prints shrinkage — https://wiki.bambulab.com/en/knowledge-sharing/3d-prints-shrinkage
+- [F10] Bambu Lab Wiki, Filament guide material table — https://wiki.bambulab.com/en/general/filament-guide-material-table
+- [F11] Bambu Lab Wiki, PA-CF printing tips — https://wiki.bambulab.com/knowledge-sharing/pa-cf-printing-tips
+- [F12] Bambu Lab Wiki, Compatibility and parameter settings of filaments — https://wiki.bambulab.com/en/x1/manual/compatibility-and-parameter-settings-of-filaments
+- [F13] Bambu PLA Basic Technical Data Sheet — https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu_PLA_Basic_Technical_Data_Sheet.pdf
+- [F14] Bambu PETG-CF Technical Data Sheet — https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu_PETG-CF_Technical_Data_Sheet.pdf
+- [F15] Bambu PA6-CF Technical Data Sheet v2 (reseller-hosted copy) — https://polyalkemi.no/wp-content/uploads/2024/01/Bambu_PA6-CF_Technical_Data_Sheet-v2.pdf
+- [F16] Bambu PAHT-CF Technical Data Sheet — https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu_PAHT-CF_Technical_Data_Sheet.pdf
+- [F17] Bambu Lab Blog, H2S: the ultimate single-nozzle 3D printer — https://blog.bambulab.com/h2s-the-ultimate-single-nozzle-3d-printer-now-bigger-than-ever
+- [F18] CNC Kitchen, Tips & tricks for threaded inserts in 3D printing — https://cnckitchen.com/blog/tipps-amp-tricks-fr-gewindeeinstze-im-3d-druck-3awey?format=amp
+- [F19] CNC Kitchen, The effect of extrusion width on strength and quality of 3D prints — https://cnckitchen.com/blog/the-effect-of-extrusion-width-on-strength-and-quality-of-3d-prints?format=amp
+- [F20] McMaster-Carr, Heat-set inserts for plastic (table page) — https://www.mcmaster.com/products/94459A170/
+- [F21] Albany County Fasteners, Heat-set insert specs (PDF) — https://www.albanycountyfasteners.com/media/64/3d/5a/1764619189/heat-set-insert-specs.pdf
+- [F22] Accu, Threaded insert hole size charts for 3D printing — https://accu-components.com/us/p/488-threaded-insert-hole-size-charts-for-3d-printing-pla-petg-resin
+- [F23] Hubs, How to assemble 3D printed parts with threaded fasteners — https://www.hubs.com/knowledge-base/how-assemble-3d-printed-parts-threaded-fasteners/
+- [F24] Covestro, Self-tapping screws for thermoplastics (PDF) — https://solutions.covestro.com/-/media/covestro/solution-center/whitepapers/self-tapping-screws-for-thermoplastics.pdf
+- [F25] All3DP, 3D printing holes: simple tips — https://all3dp.com/2/3d-printing-holes-screw-guide/
+- [F26] Protolabs, Considerations for 3D printed part orientation — https://protolabs.com/resources/blog/considerations-for-3d-printed-part-orientation
+- [F27] Protolabs, 7 mistakes to avoid when designing 3D printed parts — https://protolabs.com/resources/design-tips/7-mistakes-to-avoid-when-designing-3d-printed-parts
+- [F28] Formlabs, Form 4 design guide — https://formlabs.com/blog/design-guide-form4
+- [F29] Formlabs Support, Design specs (Form 2) — https://formlabs.com/support/Design-Specs/
+- [F30] Formlabs, How to design for 3D printed parts on the Form 3 — https://formlabs.com/eu/blog/formlabs-design-guide/
+- [F31] Formlabs, Guide to 3D printing tolerances, accuracy, and precision — https://formlabs.com/eu/blog/3D-printing-tolerances-for-engineering-fit/
+- [F32] Formlabs, How to 3D print interlocking parts and assemblies — https://formlabs.com/blog/how-to-3d-print-interlocking-joints/
+- [F33] Formlabs, How to design and 3D print snap-fit joints — https://formlabs.com/blog/designing-3d-printed-snap-fit-enclosures/
+- [F34] Formlabs, 3D printing threads and adding threaded inserts — https://formlabs.com/blog/adding-screw-threads-3d-printed-parts/
+- [F35] Formlabs, How to hollow out 3D models — https://formlabs.com/blog/how-to-hollow-out-3d-models/
+- [F36] Formlabs Support, Design models for printability — https://formlabs.com/global/support/Design-Models-for-Printability/
+- [F37] Formlabs Support, Model orientation best practices for SLA — https://formlabs.com/support/Model-Orientation/
+- [F38] Formlabs Support, Best practices for printing with Form 4 generation printers — https://formlabs.com/support/Best-practices-for-printing-with-Form-4-generation-printers/
+- [F39] Formlabs, Updated Tough resins family — https://formlabs.com/blog/updated-tough-resins-family/
+- [F40] Formlabs, What is the strongest 3D printing material — https://formlabs.com/blog/strongest-3d-printing-materials/
+- [F41] Formlabs, Rigid 10K Resin product page — https://formlabs.com/products/rigid-10k-resin/
+- [F42] Formlabs Support, Using Durable Resin — https://formlabs.com/global/support/Using-Durable-Resin/
+- [F43] Formlabs Support, What happens to prints left out in the sun — https://formlabs.com/support/What-happens-to-prints-that-are-left-out-in-the-sun/
+- [F44] Formlabs, Validating isotropy in SLA 3D printing — https://formlabs.com/blog/isotropy-in-SLA-3D-printing/
+- [F45] Formlabs, SLA printer tech specs — https://formlabs.com/3d-printers/resin/tech-specs/
+- [F46] Formlabs Support, Hollowing models in PreForm — https://formlabs.com/global/support/Hollowing-models-in-PreForm/
+- [F47] Prusa Research, Threaded inserts M3 standard (CNC Kitchen) — https://www.prusa3d.com/en/product/threaded-inserts-m3-standard-100-pcs/
+- [F48] Formlabs Support, Choosing the right material for your application — https://formlabs.com/support/Choosing-the-right-material-for-your-application/
+
+## P: SLS, MJF, binder jet, bound metal, Markforged fiber, powder post-processing
+- [P1] Formlabs, Design specifications for 3D models (Fuse 1 generation): https://formlabs.com/support/Design-specifications-for-3D-models-Fuse-1/
+- [P2] Formlabs, Fuse Series SLS Design Guide: https://formlabs.com/global/white-papers/fuse-series-sls-design-guide/
+- [P3] Formlabs, How to Design for SLS 3D Printing on the Fuse 1+ 30W: https://formlabs.com/blog/fuse-1-sls-design-guide/
+- [P4] Formlabs, Nylon 12 Powder technical data sheet: https://formlabs.com/materials/tds/nylon-12-powder/
+- [P5] Formlabs, Using Nylon 12 GF: https://formlabs.com/uk/support/Using-Nylon-12-GF/
+- [P6] Formlabs, Nylon 12 GF Powder TDS (PDF): https://cdn.shopify.com/s/files/1/0603/6609/files/2201635-TDS-ENUS-0_2.pdf
+- [P7] Formlabs, Nylon 11 Powder TDS (PDF): https://cdn.shopify.com/s/files/1/2104/4351/files/2101560-TDS-ENUS-0_-_Nylon_11.pdf
+- [P8] Formlabs, Nylon 11 CF Powder TDS (PDF): https://formlabs-media.formlabs.com/datasheets/2201694-TDS-ENUS-0.pdf
+- [P9] Formlabs, Using Nylon 11 CF: https://formlabs.com/support/Using-Nylon-11-CF/
+- [P10] Formlabs, How to Design and 3D Print Snap-Fit Joints: https://formlabs.com/blog/designing-snap-fit-enclosures/
+- [P11] Formlabs, Enhancing the Surface Quality of SLS Parts with Vapor Smoothing (AMT study): https://formlabs.com/global/white-papers/enhancing-the-surface-quality-of-sls-3d-printed-parts-with-vapor/
+- [P12] Formlabs, Guide to Vapor Smoothing for SLS 3D Printing: https://formlabs.com/global/blog/vapor-smoothing-sls-3d-printed-parts/
+- [P13] Formlabs, Guide to Dyeing SLS 3D Printed Parts: https://formlabs.com/blog/dyeing-sls-3d-printed-parts/
+- [P14] Hubs (Protolabs Network), How to design parts for SLS 3D printing: https://www.hubs.com/knowledge-base/how-design-parts-sls-3d-printing/
+- [P15] Hubs, How to design living hinges for 3D printing: https://www.hubs.com/knowledge-base/how-design-living-hinges-3d-printing/
+- [P16] Protolabs, Designing for Selective Laser Sintering: https://www.protolabs.com/resources/design-tips/designing-for-selective-laser-sintering/
+- [P17] Stratasys Direct, SLS design guide (PDF): https://www.stratasys.com/siteassets/sdm/content---website-storage/design-guides/dg_sls_stratasys_direct_04192023.pdf
+- [P18] Stratasys Direct, LS design tips: holes: https://stratasys.com/uk/stratasysdirect/resources/articles/ls-design-tips-holes
+- [P19] Protolabs, Threading and inserts for 3D printing: https://www.protolabs.com/resources/blog/threading-and-inserts-for-3d-printing/
+- [P20] HP, How to design a 3D print model (MJF): https://www.hp.com/us-en/printers/3d-printers/learning-center/how-to-design-3d-print-model.html
+- [P21] HP MJF Handbook, Design for HP MJF (PDF): https://images.marketingcontent.ext.hp.com/Web/HPMartech/%7B4ad48959-344d-47d0-8bbc-066708df7dbd%7D_1_2.pdf
+- [P22] HP, MJF vs SLS: https://www.hp.com/us-en/printers/3d-printers/learning-center/mjf-vs-sls.html
+- [P23] Stratasys Direct, MJF design guide (PDF): https://www.stratasys.com/siteassets/sdm/content---website-storage/design-guides/dg_mjf_stratasys_direct_03062023.pdf
+- [P24] Xometry, HP MJF 3D printing design guidelines: https://xometry.asia/en/hp-mjf-3d-printing-design-guidelines/
+- [P25] Materialise, PA 12 (MJF) design guidelines: https://reseller.materialise.com/en/manufacturing/materials/pa-12-mjf/design-guidelines
+- [P26] Protolabs, How to use Multi Jet Fusion for functional parts: https://www.protolabs.com/resources/design-tips/how-to-use-multi-jet-fusion-for-functional-3d-printed-parts/
+- [P27] Xometry, SLS vs MJF 3D printing: https://www.xometry.com/resources/3d-printing/sls-vs-mjf-3d-printing
+- [P28] HP materials data (PA12, PA12 GB, PA11, PP), hosted by Sculpteo (PDF): https://info.sculpteo.com/hubfs/Material%20documentation/PA11%20HP/TDS%20HP%20pa12%20pa12gb%20pa11%20pp%20(1).pdf
+- [P29] RapidMade, Post machining MJF Nylon 12 (cites HP handbook feeds): https://rapidmade.com/post-machining-mjf-nylon/
+- [P30] Desktop Metal, Binder Jet Design Guide (PDF): https://desktopmetal.com/uploads/81-00239_Rev01_EN_Binder-Jet-Design-Guide.pdf
+- [P31] ExOne, Metal 3D printing manufacturing guidelines (PDF): https://www.exone.com/Admin/ExOne/media/Documents/Mfg-Guidelines-Download-Updated-04142020-NEW.pdf
+- [P32] Metal AM, DfAM: Binder Jetting Technology demystified: https://www.metal-am.com/articles/design-for-additive-manufacturing-3d-printing-dfam-binder-jetting-technology-demystified/
+- [P33] HP, Metal Jet technology white paper (PDF): https://press.hp.com/content/dam/sites/garage-press/press/press-kits/2022/hp-metal-jet-s100-solution/Metal%20Jet%20Tech%20White%20Paper_Final.pdf
+- [P34] 3DEO, The economics of MIM versus 3D metal printing: https://www.3deo.co/featured/the-economics-of-mim-versus-3d-metal-printing/
+- [P35] Desktop Metal, Studio System BMD Design Guide (PDF): https://www.desktopmetal.com/uploads/20230912_R03_Studio-System-BMD-Design-Guide_2023-09-13-123253_cupr.pdf
+- [P36] Markforged Metal X Design Guide v1.3 (Hawk Ridge copy; partly unreadable text): https://support.hawkridgesys.com/hc/en-us/article_attachments/360063511471
+- [P37] Markforged 17-4 PH preliminary datasheet (Additive-X copy): https://www.additive-x.com/shop/mpattachments/file/viewonline/id/13/product_id/1306
+- [P38] Markforged, All your questions about metal 3D printing answered: https://markforged.com/blog/metal-3d-printing
+- [P39] Markforged, Metal 3D printing design tips: https://markforged.com/resources/learn/design-for-additive-manufacturing-metals/3d-printing-strategies-for-metal/metal-3d-printing-design-tips
+- [P40] Markforged Composites Design Guide v1.2 (Aarhus University copy, PDF): https://ase.au.dk/fileadmin/www.ase.au.dk/Filer/Laboratorier_og_vaerksteder/Komposit-lab/3D_Print/Composites_Design_Guide_V1-2.pdf
+- [P41] Markforged, Threading the needle: minimum fiber feature sizes: https://markforged.com/blog/threading-the-needle-with-ease
+- [P42] Markforged, Fiber reinforcement strategies: https://markforged.com/learn/fiber-reinforcement-strategies
+
+## L: metal LPBF (Ti-6Al-4V, AlSi10Mg, 316L, 17-4PH, Scalmalloy, A20X)
+- [L1] Protolabs, DMLS design guide (PDF): https://www.protolabs.com/media/bn1dvyuy/pl_3dp_dmls_design_guide_en.pdf
+- [L2] Hubs, How to design parts for metal 3D printing: https://tada.growth.hubs.com/knowledge-base/how-design-parts-metal-3d-printing
+- [L3] 3D Systems, DMP design guide (PDF): https://uk.3dsystems.com/sites/default/files/2022-09/11335-3DS-DMP-Design-Guide-New-Style-Final_A4.pdf
+- [L4] 3D Systems, DMP Flex 100 Direct Metal Printing design guide (PDF, hosted by HKUST): https://mdmf.hkust.edu.hk/files/DMP-Flex-100_DirectMetalPrinting_DesignGuide.pdf
+- [L5] Xometry Pro, DMLS design tips: https://xometry.pro/en-uk/articles/dmls-design-tips/
+- [L6] Wevolver, 9 mistakes to avoid when designing for DMLS (same figures as S5; read for corroboration): https://www.wevolver.com/article/9-mistakes-to-avoid-when-designing-for-direct-metal-laser-sintering-dmls-3d-printing
+- [L7] Velo3D, How to select parts for SupportFree manufacturing: https://blog.velo3d.com/blog/how-to-select-parts-for-velo3d-supportfree-manufacturing
+- [L8] EOS, Titanium Ti64 Grade 5 material data sheet (PDF): https://EOS.info/05-datasheet-images/Assets_MDS_Metal/EOS_Titanium_Ti64_Grade5/material_datasheet_eos_titanium_ti64_grade5_en_web.pdf
+- [L9] EOS, Aluminium AlSi10Mg material data sheet: https://www.eos.info/metal-solutions/metal-materials/data-sheets/mds-eos-aluminium-alsi10mg
+- [L10] GKN Additive, AlSi10Mg material data sheet (PDF): https://gknpm.com/globalassets/downloads/gkn-additive/laser-am-materials/240627_material-data-sheet_alsi10mg.pdf
+- [L11] Roveda et al., Investigation on the fatigue strength of AlSi10Mg fabricated by PBF-LB/M and subjected to low temperature heat treatments, Materials & Design 244 (2024): https://elib.dlr.de/207898/1/ROV24a_Mat.Des._2024_Investigation%20on%20the%20fatigue%20strength%20of%20AlSi10Mg%20fabricated%20by%20PBF-LB-M%20and%20subjected%20to%20low%20temperature%20heat%20treatments.pdf
+- [L12] Asherloo et al., Advancing laser powder bed fusion with non-spherical powder: fatigue performance (NSF PAR): https://par.nsf.gov/servlets/purl/10625817
+- [L13] Sordetti et al., Material characteristics that can affect fatigue of Ti6Al4V by SLM and EBM, Metals 16 (2026) 459: https://air.uniud.it/retrieve/1cfa56e8-0e36-430c-a09b-286a42d3000c/metals-16-00459.pdf
+- [L14] Ganor et al., Tailoring microstructure and mechanical properties of AM Ti6Al4V using post processing, Materials 14 (2021) 658 (EBM study, cites LPBF data): https://pmc.ncbi.nlm.nih.gov/articles/PMC7867014
+- [L15] Cerri and Ghio, Strain-hardening behavior and ductility of LPBF Ti6Al4V heat-treated above and below beta transus, Materials 17 (2024): https://pmc.ncbi.nlm.nih.gov/articles/PMC11277802
+- [L16] VTT, Design guide for additive manufacturing of metal components by SLM process, VTT-R-03160-16: https://sarjaweb.vtt.fi/julkaisut/muut/2016/VTT-R-03160-16.pdf
+- [L17] GrabCAD blog, Metal powder bed design guide: https://blog.grabcad.com/blog/2016/01/25/metal-powder-bed-design-guide-2/
+- [L18] Protolabs, Threading and inserts for 3D printing: https://protolabs.com/resources/blog/threading-and-inserts-for-3d-printing
+- [L19] Xometry Pro community forum, DMLS tolerances for screw holes and sealing surfaces (practitioner opinions): https://xometry.pro/en-eu/topic/dmls-tolerances-for-screw-holes-and-sealing-surfaces
+- [L20] Additive Manufacturing Media, Support structures are misnamed: anchors in additive manufacturing: https://additivemanufacturing.media/articles/video-support-structures-are-misnamed-how-to-understand-anchors-in-additive-manufacturing
+- [L21] Engineering.com, How to de-stress laser sintered metal parts: https://www.engineering.com/how-to-de-stress-laser-sintered-metal-parts/
+- [L22] NASA TM-20250010927, Design guidance for filleting of selective laser melted metal parts: https://ntrs.nasa.gov/api/citations/20250010927/downloads/Metal%20LPBF%20Filleting%20TM%204.pdf
+- [L23] NASA NTRS 20190000354, overview of MSFC-STD-3716 / MSFC-SPEC-3717 for L-PBF: https://ntrs.nasa.gov/api/citations/20190000354/downloads/20190000354.pdf
+- [L24] ISO/ASTM 52910:2018 preview (table of contents only): https://webstore.ansi.org/preview-pages/ISO/preview_ISO+ASTM+52910-2018.pdf
+- [L25] Protolabs, Metal 3D printing cost: https://protolabs.com/resources/blog/metal-3d-printing-cost
+- [L26] EOS, Understanding metal 3D printing cost: https://www.eos.info/content/blog/2026/understanding-metal-3d-printing-cost
+- [L27] Protolabs, Combining part assemblies with additive manufacturing: https://www.protolabs.com/resources/guides-and-trend-reports/combining-part-assemblies-with-additive-manufacturing/
+- [L28] GE Reports, The walnut-sized part that changed how GE Aviation builds jet engines: https://www.ge.com/news/reports/transformation-3d-walnut-sized-part-changed-way-ge-aviation-builds-jet-engines
+- [L29] EOS, Metal 3D printers (build volumes): https://eos.info/metal-solutions/metal-printers
+- [L30] Velo3D, Scalmalloy material datasheet (PDF): https://velo3d.com/wp-content/uploads/2023/04/Velo3D-Scalmalloy-Material-Datasheet.pdf
+- [L31] Additive Manufacturing Media, Aeromet's A20X passes 500 MPa UTS mark: https://additivemanufacturing.media/products/aeromets-a20x-passes-500-mpa-uts-mark
+- [L32] Protolabs, Stainless steel 316L DMLS material sheet (PDF): https://Protolabs.com/media/1022813/stainless-steel-316l-042921.pdf
+- [L33] EOS, StainlessSteel 17-4PH material data sheet: https://www.eos.info/metal-solutions/metal-materials/data-sheets/mds-eos-stainlesssteel-17-4ph
+- [L34] GE Additive, 17-4PH data sheet (PDF): https://www.ge.com/additive/sites/default/files/2019-06/GEAP_1704PH_DS_EN_US_2_v1.pdf
+- [L35] Brennan and Hanft, Design for metal powder bed fusion: print time and cost impacts of lattice structures (SFF Symposium 2024): https://utw10945.utweb.utexas.edu/sites/default/files/2024/28%20Design%20for%20Metal%20Powder%20Bed%20Fusion_%20Exploring%20P.pdf
+- [L36] Xometry, DMLS design guide (build volume only): https://www.xometry.com/resources/design-guides/design-guide-direct-metal-laser-sintering-dmls-3d-printing
+- [L37] Dhillon et al., Surface roughness studies on F357 aluminum alloy fabricated by LPBF (MDPI Eng. Proc.): https://www.mdpi.com/2673-4591/43/1/8
+- [L38] Habeeb, Islam and Chou, Influence of pre- and post-contouring strategies to downskin sloped surfaces in L-PBF (Ti6Al4V), Materials 17 (2024): https://mdpi-res.com/d_attachment/materials/materials-17-02639/article_deploy/materials-17-02639.pdf
+
+## X: process selection, cost crossovers, FRC shop practice, DFA and finish
+- [X1] Protolabs, Comparing cost between injection molding and 3D printing, https://www.protolabs.com/resources/blog/comparing-cost-between-injection-molding-and-3d-printing/
+- [X2] Formlabs, Race to 1,000 Parts: 3D Printing vs. Injection Molding, https://formlabs.com/blog/race-to-1000-parts-3d-printing-injection-molding/
+- [X3] Formlabs, How to Estimate Injection Molding Cost, https://formlabs.com/blog/injection-molding-cost/
+- [X4] Xometry, 3D printing vs injection molding breakeven, https://www.xometry.com/resources/3d-printing/3d-printing-vs-injection-molding-breakeven/
+- [X5] Engineers Edge, Casting (die casting) tolerances, https://engineersedge.com/mechanical,045tolerances/casting_tolerances_13791.htm
+- [X6] Signicast, Tolerances for investment casting, https://www.signicast.com/en/knowledge-center/investment-casting-design-guide/tolerances-investment-casting-process
+- [X7] Machine Design, Design considerations for metal injection molding, https://www.machinedesign.com/markets/manufacturing-equipment/article/21818143/design-considerations-for-metal-injection-molding
+- [X8] MIMA, Complex designs with MIM, https://mimaweb.org/DesignCenter/ComplexDesignswithMIM.aspx
+- [X9] Fictiv, Manufacturing process cost and lead time comparison, https://www.fictiv.com/articles/manufacturing-process-cost-and-lead-time-comparison
+- [X10] Fictiv, Casting vs CNC machining, https://www.fictiv.com/articles/casting-vs-cnc-machining
+- [X11] Univ. of Cambridge, Process costs tutorial (non-IE), https://www-materials.eng.cam.ac.uk/mpsite/tutorial/non_IE/costs.html
+- [X12] Xometry, Metal injection molding, https://www.xometry.com/resources/injection-molding/metal-injection-molding/
+- [X13] Hubs, Dimensional accuracy of 3D printed parts, https://www.hubs.com/knowledge-base/dimensional-accuracy-3d-printed-parts/
+- [X14] Fictiv, Urethane casting vs injection molding, https://www.fictiv.com/articles/urethane-casting-vs-injection-molding
+- [X15] Protolabs, Sheet metal fabrication design guidelines, https://protolabs.com/services/sheet-metal-fabrication/design-guidelines
+- [X16] OMAX, Waterjet vs laser vs EDM, https://www.omax.com/en/media-center/tips/waterjet-laser-edm/
+- [X17] Xometry, Wire EDM machining service, https://www.xometry.com:443/capabilities/wire-edm-machining
+- [X18] Xometry, Swiss machining, https://www.xometry.com/resources/machining/swiss-machining
+- [X19] The Fabricator, Think that custom aluminum extrusions aren't affordable?, https://www.thefabricator.com/article/tubepipefabrication/think-that-custom-aluminum-extrusions-aren-t-affordable-
+- [X20] MPIF (pickpm.com), Typical powder metallurgy parts, https://www.pickpm.com/DesignCenter/TypicalPowderMetallurgyParts.aspx
+- [X21] Univ. of Arkansas Pressbooks, Types of casting process and expected tolerances, https://uark.pressbooks.pub/mechanicaldesign/chapter/types-of-casting-process-and-excepted-tolerances/
+- [X22] powdermetallurgy.com, Powder metallurgy tolerances, https://powdermetallurgy.com/powder-metallurgy-tolerances
+- [X23] Engineers Edge, Forging design review, https://ns2.engineersedge.com/forgings.htm
+- [X24] Protolabs, DMLS design guide (PDF), https://www.protolabs.com/media/bn1dvyuy/pl_3dp_dmls_design_guide_en.pdf
+- [X25] Hubs, How to design parts for CNC machining, https://www.hubs.com/knowledge-base/how-design-parts-cnc-machining/
+- [X26] Protolabs, Plastic injection molding design guidelines, https://protolabs.com/services/injection-molding/plastic-injection-molding/design-guidelines
+- [X27] SendCutSend, What is your cut tolerance, https://sendcutsend.com/faq/what-is-your-cut-tolerance/
+- [X28] Metal AM, DfAM: binder jetting demystified, https://www.metal-am.com/articles/design-for-additive-manufacturing-3d-printing-dfam-binder-jetting-technology-demystified/
+- [X29] HKUST IELM 317 lecture, DFM/DFA (Boothroyd-Dewhurst), https://ieda.ust.hk/dfaculty/ajay/courses/ielm317/lecs/dfm/dfm.pdf
+- [X30] Univ. of Cambridge, Process selection tutorial, https://www-materials.eng.cam.ac.uk/mpsite/tutorial/IE/processing.html
+- [X31] aPriori, How to calculate the additive manufacturing breakeven point, https://www.apriori.com/blog/how-to-calculate-the-additive-manufacturing-breakeven-point/
+- [X32] Ansys Granta EduPack, Manufacturing processes and cost models lecture (PDF), https://ansys.synopsys.com/content/dam/web/academic/education-resources/2025r1/manufacturing-processes-cost-models-lecture-pptprcen25.pdf
+- [X33] Univ. of Cambridge, Process costs tutorial (IE), https://www-materials.eng.cam.ac.uk/mpsite/tutorial/IE/costs.html
+- [X34] McGraw-Hill (Kalpakjian-style text), Ch. 13 casting and forging process descriptions (PDF), https://highered.mheducation.com/sites/dl/free/0073398144/934758/Ch13BriefDescriptionCastingForgingProcesses.pdf
+- [X35] WCP docs, Framing and material, https://docs.wcproducts.com/frc-build-system/systems-structure/framing-and-material
+- [X36] AndyMark docs, Structure, https://docs.andymark.com/frc-build/getting-started/structure
+- [X37] FRC 4459 LGTR, Materials and parts guide, https://frc-4459.github.io/LGTR/Materials--and--Parts-Guide
+- [X38] FRC 3255 Mechanical Guide, Sheet metal, https://frcteam3255.github.io/FRC-Mechanical-Guide/Stock/Sheet%20Metal.html
+- [X39] FRCDesign.org, Materials, https://frcdesign-org.pages.dev/design-handbook/structure/materials/
+- [X40] FRCDesign.org, Design for 3D printing, https://frcdesign-org.pages.dev/design-handbook/structure/design-for-3d-printing/
+- [X41] FRCDesign.org, Structure, https://frcdesign-org.pages.dev/design-handbook/structure/structure/
+- [X42] Chief Delphi, Teams with CNCs, what end mills do you use?, https://www.chiefdelphi.com/t/teams-with-cncs-what-end-mills-do-you-use/394598
+- [X43] Chief Delphi, Workholding strategies for aluminum on CNC, https://www.chiefdelphi.com/t/workholding-strategies-for-aluminum-on-cnc/515588
+- [X44] Chief Delphi, What CNC machines do you have?, https://www.chiefdelphi.com/t/what-cnc-machines-do-you-have/341362
+- [X45] Chief Delphi, How to pocket aluminum panels the right way, https://www.chiefdelphi.com/t/how-to-pocket-aluminum-panels-the-right-way/500469
+- [X46] Protolabs, Comparing Type II and Type III anodizing, https://www.protolabs.com/resources/blog/comparing-type-ii-and-type-iii-anodizing-for-machined-parts/
+- [X47] Fictiv, How to design snap-fit components, https://www.fictiv.com/articles/how-to-design-snap-fit-components
+- [X48] MDDI, Metal injection molding: an overview, https://www.mddionline.com/manufacturing-processes/metal-injection-molding-overview
+- [X49] Xometry, Investment casting, https://www.xometry.com/resources/casting/investment-casting/
+- [X50] Hubs, Producing low-cost cast metal parts using 3D printing, https://www.hubs.com/knowledge-base/producing-low-cost-cast-metal-parts-using-3d-printing/
+- [X51] MetalTek, Comparing costs for investment, sand and centrifugal casting, https://www.metaltek.com/blog/comparing-costs-for-investment-casting-sand-casting-and-centrifugal-casting/
+- [X52] Xometry, Powder metallurgy, https://www.xometry.com/resources/materials/powder-metallurgy/
+- [X53] Engineers Edge, Design for sand casting, https://www.engineersedge.com/sand_cast.htm
+- [X54] Gabrian, Factors that impact the cost of custom aluminum extrusions, https://www.gabrian.com/cost-of-custom-aluminum-extrusions/
+- [X55] Formlabs, Guide to vacuum casting (urethane casting), https://formlabs.com/blog/vacuum-casting-urethane-casting-polyurethane-casting/
+- [X56] Machine Design, Poka-yoke designs make assemblies mistakeproof, https://www.machinedesign.com/archive/poka-yoke-designs-make-assemblies-mistakeproof
+- [X57] Univ. of Arkansas Pressbooks, Design for assembly principles, https://uark.pressbooks.pub/mechanicaldesign/chapter/design-for-assembly-principles/
+- [X58] Chicago White Metal, Die casting design and specification guide (PDF), https://www.globalspec.com/ChicagoWhiteMetalCasting/REF/CWMDieCastingDesignandSpecificationGuide.pdf
+- [X59] Xometry, Die casting services, https://www.xometry.com/die-casting-services
+- [X60] Dynacast, Frequently asked questions, https://dynacast.com/frequently-asked-questions
+- [X61] International Zinc Assoc., Zinc die casting design rules, https://diecasting.zinc.org/properties/en/design/eng_prop_d_design-rules/
+- [X62] Hubs, Injection molding SPI surface finishes, https://hubs.com/knowledge-base/injection-molding-spi-surface-finishes
+- [X63] Protolabs, Enhancing cosmetic appearance on molded parts, https://protolabs.com/resources/white-papers/enhancing-cosmetic-appearance-on-molded-parts
+- [X64] Xometry, Manufacturing standards, https://www.xometry.com/manufacturing-standards/
+- [X65] Protolabs, Understanding 3D printing tolerances, https://www.protolabs.com/resources/design-tips/3d-printing-tolerances/
+- [X66] Protolabs, CNC turning design guidelines, https://www.protolabs.com/services/cnc-machining/cnc-turning/design-guidelines/
+- [X67] Engineers Edge, EDM design considerations, https://ns1.engineersedge.com/edm.shtml
+- [X68] Hubs, 3-axis vs 5-axis CNC, https://www.hubs.com/knowledge-base/3-axis-vs-5-axis-cnc/
+- [X69] Protocase, CNC machining vs sheet metal fabrication, https://www.protocase.com/blog/2026/07/23/cnc-machining-sheet-metal-fabrication/
+- [X70] Forging Industry Association, Product design guide for forging (PDF), https://www.forging.org/Common/Uploaded%20files/Design%20Engineering%20Center/Product%20Design%20Guide%20for%20Forging.pdf
+- [X71] Chief Delphi, 3D printing: what filaments does your team use and why?, https://www.chiefdelphi.com/t/3d-printing-what-filaments-does-your-team-use-and-why/504557
+- [X72] Chief Delphi, Designing and producing 3D printed parts, https://www.chiefdelphi.com/t/designing-and-producing-3d-printed-parts/466812
+- [X73] Swerve Drive Specialties, MK4i swerve module, https://www.swervedrivespecialties.com/products/mk4i-swerve-module
+- [X74] Swerve Drive Specialties, Plate, Main (MK4i), https://www.swervedrivespecialties.com/products/plate-main-mk4i
+- [X75] Dynacast, Die casting tolerances, https://dynacast.com/die-casting-tolerances
+- [X76] Protolabs, 3D printing vs casting for metal parts, https://protolabs.com/resources/blog/3d-printing-vs-casting-for-metal-parts
+- [X77] 3DEO, The economics of investment casting versus metal 3D printing, https://www.3deo.co/metal-3d-printing/the-economics-of-investment-casting-versus-metal-3d-printing/
+- [X78] Elsevier, Process Selection (Swift & Booker) book listing, https://www.elsevier.com/books/catalog/isbn/9780750654371
+
+## Known gaps in the sources
+- Insert hole tables disagree by up to 0.04 in between vendors (Albany vs McMaster); use the exact insert part number's spec and print a step test [F18][F20][F21].
+- Bambu printer build volumes other than the H2S could not be read; the X1C figure is derived (gen).
+- No EOS SLS design-rule page and no HP Metal Jet numeric rules were readable; bureau SLS and Desktop Metal / ExOne numbers stand in.
+- Bearing-seat interference and snap strain limits for SLS nylon, LPBF print-in-place gaps for Ti and Al, and most LPBF machining-stock defaults are (gen).
+- Tooling costs for MIM, press-and-sinter powder metal and forging, forging die lead time, and a numeric sheet-metal vs machining crossover were not found (gen in selection.md).
+- Ashby bar charts and the Swift and Booker PRIMA matrix were not readable online; only their logic is summarised.
+- One LPBF hole-undersize figure (0.004 to 0.008 in) is a practitioner forum report, low confidence [L19].

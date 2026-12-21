@@ -1,0 +1,12 @@
+"""aigineer: team CAD library for Claude (build123d, inches, global frame).
+from aigineer import *  gives the helpers, the standards and Module/Part."""
+from .standards import *          # noqa
+from .geom import *               # noqa
+from .gears import gear_dims, center_distance, mesh_extra, backlash_from_extra, spur_gear, simple_gear, simple_disk, mesh_phase, involute_outline  # noqa
+from .pulleys import pulley, pulley_dims, belt_space_claim, belt_length, center_for_teeth  # noqa
+from .hardware import screw, stock_length, washer, bearing, hex_shaft, add_bearing, vendor_step  # noqa
+from .strength import *          # noqa
+from .quality import part_issues, geometry_issues  # noqa
+from .dfm import DFM, dfm_issues, fit_callout, position_callout  # noqa
+from .parts import Part, Module   # noqa
+from .onshape_vars import write_spec_variables  # noqa

@@ -1,0 +1,17 @@
+{
+  "name": "ai-gineer",
+  "version": "0.2.0",
+  "description": "Team CAD workflow for Claude: spec-first build123d parts in one global frame, clearance and tolerance checks, previews, named STEP drops into a shared Onshape source document, and FeatureScript variables, so teammates keep Onshape's versions, comments, branches and derived parts.",
+  "author": {
+    "name": "AI-gineer"
+  },
+  "keywords": [
+    "cad",
+    "onshape",
+    "build123d",
+    "frc",
+    "step"
+  ],
+  "displayName": "AI-gineer",
+  "license": "MIT"
+}
