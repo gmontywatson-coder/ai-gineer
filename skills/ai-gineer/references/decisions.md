@@ -46,6 +46,9 @@ Only polish what survived steps 1 and 2. Optimizing something that should not ex
   alignment, a mesh or a sensor cares; a fit, a catalog size or a mating datum; or a process minimum. If you cannot
   name the governor, the dimension is not designed. Shrink it until a governor bites. "Sturdy", "wraps more" and
   "fills the envelope" are not governors.
+- **Then check what you built** (`references/checks.md`): the stress run on the real shape, the stack-up for each
+  fit chain, the bolted joints and the bearings. A tolerance is a cost, so a chain is fixed by design (one datum,
+  one setup, a feature that absorbs error) before it is fixed by tightening (`references/drawings.md`).
 - **Shape before alloy.** Stiffness and strength per mass come from where the material sits. A chunk (Ashby shape
   factor near 1, `rectangular_shape_factor`) wastes the alloy. Put material at the extreme fiber: a shell, a tube,
   an I, a rib on a thin wall.

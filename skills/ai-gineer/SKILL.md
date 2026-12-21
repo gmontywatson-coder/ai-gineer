@@ -10,7 +10,8 @@ own work. So the geometry is code (build123d, Python), the numbers live in one S
 checked and previewed, and Onshape is where the team reviews, comments, versions and assembles.
 The library is in `lib/aigineer` next to this file: `${CLAUDE_PLUGIN_ROOT}/skills/ai-gineer/lib` when installed as a
 Claude Code plugin, or this skill's own folder when uploaded as a skill on claude.ai (add `lib` to `sys.path`).
-It needs Python 3.10+ with `build123d` and `matplotlib` (`python3 -m pip install build123d matplotlib`).
+It needs Python 3.10+ with `build123d` and `matplotlib` (`python3 -m pip install build123d matplotlib`). The stress
+check also needs `gmsh` and `scikit-fem`; without them it says it was skipped and the hand calcs stand.
 Read `references/standards.md`, `references/decisions.md`, `references/challenge.md` and `references/form.md`
 before the first part of a session: decisions.md is the order of work and what exists, challenge.md is how inputs
 are questioned, form.md is how the survivors meet. Read
@@ -20,6 +21,8 @@ are questioned, form.md is how the survivors meet. Read
 ## 0. Setup (once per machine)
 - Needs Python 3.10+, `build123d` and `matplotlib`. If they are missing, ask the user before installing
   (`python3 -m pip install build123d matplotlib`): it is an install on their computer.
+- For stress runs on the real shape: `python3 -m pip install gmsh scikit-fem` (ask first, as above). gmsh may also
+  need the system's OpenGL libraries on a bare Linux machine.
 - Optional viewer: OCP CAD Viewer (VS Code) for live 3D. Not required: the library writes PNG previews.
 
 ## 1. The job, and a bias toward doubt
@@ -140,6 +143,13 @@ as the way to hit a want gets built while the want never gets written down.
   a fit or a catalog size is the governor. Also check deflection where alignment matters (`cantilever_defl`,
   `tube_defl`). Shape the section (`rectangular_shape_factor`) before you change alloy. A part that looks
   small fails here. A part that looks sturdy and has no governor fails the other way.
+- Then check the part you actually built: run the load case on the real shape with `stress.fea` and
+  `r.apply(part)` (`references/checks.md`). Hand calcs size a section; FEA finds the pocket, hole or corner the hand
+  calc has no term for. Doubt both: the run compares two meshes and the hand calc, and says when they disagree.
+- Fit chains get a stack-up (`stackup.stack`, `m.stack(s)`): gear centers, bearing end float, running gaps, hole
+  patterns across parts. Center the nominal and take the driver out of the chain by design before tightening
+  anything. Bolted joints (`joints.bolt_joint`) and bearings (`joints.bearing_life`, maker's C and C0) are checked
+  with their loads, the same way: `m.joint(c)`.
 - An interface is finished in this pass: vendor pattern, pilot or removal feature, load path into the
   parent, edge break. Do not report a prism with holes.
 - Detail to a usable part: real involute teeth (`spur_gear`, thinned for backlash), bearings as races and
@@ -158,6 +168,10 @@ as the way to hit a want gets built while the want never gets written down.
   estimate marked "est"; put it in OPEN and the report for the user to confirm, or use the SPEC's `extra=`.
 - Real tolerances: each part's process sets its surface tolerance (`PROCESS`), fits come from the SPEC
   or `FITS` with limits in the note, every designed gap must hold at worst case.
+- Tolerances are a cost (`references/drawings.md`): every `gdt=` callout tighter than the process holds for free
+  needs a reason in it (a fit or a stack), or the gate asks why. Made parts that go to a shop get a drawing
+  (`drawing(part, path, stacks=...)`): the STEP plus one sheet with material, finish, the default block and only the
+  critical features, each with its reason.
 
 ## 5. Check, LOOK, and do a second pass before you report
 - Before the finish look, write the stage-4 list: constraints you imposed, the ones you deleted, and
@@ -200,7 +214,8 @@ derive from that version. Never edit the team's working documents; never spend O
 
 ## 7. Report (short)
 What was built, part count, mass against the budget, top height / footprint / CG, check result at nominal and worst
-case, part quality result, the function trace, the lowest safety factors, what you deleted and why, each governor,
+case, part quality result, the function trace, the lowest safety factors and whether each came from FEA or a hand
+calc, failing or reviewed stacks and joints, what you deleted and why, each governor,
 the declared gaps, what changed since the last drop, the constraints you imposed and then deleted, the challenge list
 (each given that was questioned, its number, and the user's answer or "waiting"), and the OPEN list: every (est) number the
 result depends on and the questions only the team can answer.

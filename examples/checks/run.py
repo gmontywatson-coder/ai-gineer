@@ -1,0 +1,83 @@
+"""Worked cases for the engineering checks: stress (FEA), tolerance stacks, bolted joints and bearings, drawings.
+Run from this folder: python3 run.py   (FEA needs: python3 -m pip install gmsh scikit-fem)
+Every load and requirement here is made up for the example. In a real build they come from the SPEC, with owners."""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "skills", "ai-gineer", "lib"))
+from build123d import Box, Location, Axis, fillet, Part as BPart
+from aigineer import Part, stack, Dim, bolt_joint, bearing_life, drawing, fea, on_plane, cantilever_stress
+from aigineer.stress import available
+
+OUT = os.path.join(HERE, "out"); os.makedirs(OUT, exist_ok=True)
+
+
+def bracket(r_inside):
+    """L bracket: 1.0 wide, 0.25 thick, 3.0 arm, 2.0 upright bolted on its back face (x=0)."""
+    up = Box(0.25, 1.0, 2.0).moved(Location((0.125, 0, 1.0)))
+    arm = Box(3.0, 1.0, 0.25).moved(Location((1.5, 0, 0.125)))
+    b = up + arm
+    if r_inside:
+        inner = [e for e in b.edges().filter_by(Axis.Y)
+                 if abs(e.center().X - 0.25) < 1e-6 and abs(e.center().Z - 0.25) < 1e-6]   # the inside corner
+        b = fillet(inner, r_inside)
+    return b
+
+
+print("=== 1. Stress: L bracket, 40 lbf at the tip, sharp inside corner vs R0.25")
+hand = cantilever_stress(40, 3.0 - 0.25, 1.0, 0.25)
+if available():
+    for r in (0.0, 0.25):
+        res = fea(bracket(r), "6061-T6", fixed=[on_plane("x", 0.0)], loads=[(on_plane("x", 3.0), (0, 0, -40))],
+                  hand=hand)
+        print(f"inside radius {r}: {res.summary()}")
+        for f in res.flags:
+            print("   ", f)
+else:
+    print("gmsh / scikit-fem not installed: stress run skipped, hand calc only:", round(hand), "psi")
+
+print("\n=== 2. Stack: 32 DP gear center distance, need 1.2500 to 1.2540")
+two = stack("two plates joined by a dowel", need=(1.2500, 1.2540), why="backlash band for the mesh", dims=[
+    Dim("plate A bore to dowel", 0.8000, 0.002, process="cnc_mill", part="EX-1"),
+    Dim("plate B dowel to bore", 0.4520, 0.002, process="cnc_mill", part="EX-2"),
+    Dim("dowel slip clearance", 0.0, 0.0005, fixed=True, src="reamed slip fit"),
+    Dim("bearing 1 radial play", 0.0, 0.0003, fixed=True, src="catalog normal clearance"),
+    Dim("bearing 2 radial play", 0.0, 0.0003, fixed=True, src="catalog normal clearance")])
+one = stack("both bores in one plate, one setup", need=(1.2500, 1.2540), why="backlash band for the mesh", dims=[
+    Dim("bore to bore", 1.2520, 0.001, process="cnc_mill", part="EX-1"),
+    Dim("bearing 1 radial play", 0.0, 0.0003, fixed=True, src="catalog normal clearance"),
+    Dim("bearing 2 radial play", 0.0, 0.0003, fixed=True, src="catalog normal clearance")])
+for s in (two, one):
+    print(s.report()); print("  fails:", s.fails or "none"); print("  reviews:", s.reviews or "none")
+
+print("\n=== 3. Bolted joints and a bearing")
+for j in (bolt_joint("plate to frame", "10-32", "alloy SHCS", n=4, into="6061-T6", engage=0.19, shear=600, tension=100),
+          bolt_joint("printed bracket", "#6-32", "alloy SHCS", n=2, into="PA12 SLS", engage=0.25, shear=40),
+          bearing_life("output bearing", C=1910, C0=1440, Fr=180, Fa=20, rpm=600, need_h=200,
+                       src="example ratings; use the maker's page")):
+    print(j.report()); print("  fails:", j.fails or "none"); print("  reviews:", j.reviews or "none")
+
+print("\n=== 4. Drawing for the gear plate, with the one-setup stack's tolerance on it")
+from build123d import Cylinder, Pos
+plate = Box(2.5, 1.5, 0.25).moved(Location((0.626, 0, 0)))
+for x in (0.0, 1.252):
+    plate -= Pos(x, 0, 0) * Cylinder(0.4375, 0.5)                       # two bearing bores, one setup
+for x, y in ((-0.45, 0.55), (-0.45, -0.55), (1.70, 0.55), (1.70, -0.55)):
+    plate -= Pos(x, y, 0) * Cylinder(0.1015, 0.5)                       # #10 clearance (floating screws)
+p = Part("EX-1", "Gear plate", "AL", "cnc_mill", plate, grade="6061-T6", role="structure",
+         gdt=("A: back face", "B: bore 1 (datum)", "2x bearing bores 0.8750 +0.0000/-0.0005 (press, outer ring stationary)",
+              "4x #10-32 position 0.014 |A|B| (floating screws)", "edge to bore 0.300 +/-0.002"))
+rev = drawing(p, os.path.join(OUT, "EX-1_gear_plate.pdf"), stacks=[one], finish="clear anodize type II",
+              qty="4 prototypes", inspect="table features only, hand tools and pins")
+print("wrote out/EX-1_gear_plate.pdf")
+for r in rev:
+    print("  ", r)
+
+print("\n=== 5. The same checks on a Module: they reach the gate and the report")
+from aigineer import Module
+m = Module("checks example")
+m.add(p)
+m.stack(one); m.stack(two)
+m.joint(bolt_joint("plate to frame", "10-32", "alloy SHCS", n=4, into="6061-T6", engage=0.19, shear=600))
+q = m.quality()
+print("fails:", {k: v for k, v in q.items() if k in ("STACKS", "JOINTS", "EX-1")})
+print("reviews:", {k: v for k, v in m.review.items() if k in ("STACKS", "JOINTS", "EX-1")})

@@ -19,20 +19,27 @@ Comments, branches, assemblies and drawings stay in Onshape.
   per process (inside corners, die casting and injection molding: draft inside and out, undercuts, walls by alloy, fillets, cores and as-cast tolerances; deep holes, setups, plate and sheet-metal hole rules, unmodified vendor
   parts), GD&T callouts written to DRAWINGS.md, and system checks (service paths and linkage travel by sweep,
   frame-interface holes, open space, decided sizes).
+- Engineering checks that doubt their own answers: stress on the real shape (FEA, compared across two meshes and
+  against the hand calc), tolerance stack-ups (worst case and statistical, the driver named, the loosest tolerances
+  that still work), bolted joints (preload, thread strip in soft materials, slip, separation, a starting torque)
+  and bearing life, and one-page quote-ready drawings that keep tolerances loose unless a fit or a stack says otherwise.
 - `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
-  DFM, molding, process selection, good-part references, and a knowledge index loaded on demand. No project's
+  DFM, molding, process selection, engineering checks, drawings and tolerance cost, good-part references, and a knowledge index loaded on demand. No project's
   constraints live here; each project keeps its own `CONSTRAINTS.md`.
 - `skills/ai-gineer/templates/`: SPEC, section, intake and constraints templates.
 - `commands/`: `/cad-intake`, `/cad-new-module`, `/cad-build`, `/cad-drop`.
 - `agents/cad-section-builder.md`: a subagent for building sections in parallel.
 - `examples/idler_gear/`: a self-contained example and test (an idler gear on two bearings between two gears).
   Run `python3 examples/idler_gear/build.py`; output goes to `examples/idler_gear/out/` (git-ignored).
+- `examples/checks/`: worked cases for the stress, stack-up, joint, bearing and drawing checks
+  (`python3 examples/checks/run.py`).
 
 ## Install in Claude Code (full plugin)
 1. In Claude Code: `/plugin marketplace add gmontywatson-coder/ai-gineer`, then `/plugin install ai-gineer@ai-gineer`.
    If the repo is private, you need read access and stored git credentials (`gh auth login`, then `gh auth setup-git`,
    or a GitHub SSH key in ssh-agent; without one, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`).
-2. `python3 -m pip install build123d matplotlib` (Python 3.10+). Optional: OCP CAD Viewer in VS Code.
+2. `python3 -m pip install build123d matplotlib` (Python 3.10+). For stress runs on the real shape, also
+   `python3 -m pip install gmsh scikit-fem`. Optional: OCP CAD Viewer in VS Code.
 
 ## Install in claude.ai and the Claude apps (the skill only)
 Zip the `skills/ai-gineer` folder, then on claude.ai open Plugins in the sidebar (claude.ai/plugins), Add, Upload plugin.

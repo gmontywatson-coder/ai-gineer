@@ -10,3 +10,7 @@ from .quality import part_issues, geometry_issues  # noqa
 from .dfm import DFM, dfm_issues, fit_callout, position_callout  # noqa
 from .parts import Part, Module   # noqa
 from .onshape_vars import write_spec_variables  # noqa
+from .stackup import Dim, stack   # noqa
+from .joints import bolt_joint, bearing_life, thread   # noqa
+from .drawing import drawing, drawing_issues   # noqa
+from .stress import fea, on_plane, near, cylinder   # noqa

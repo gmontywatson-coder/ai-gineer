@@ -27,6 +27,7 @@ class Part:
                                  # "SplineXS", "integral with shaft", "idler (free on 2x 6800)" ...
     src: str = ""                # bought parts: "vendor STEP <file>" or "catalog <vendor> <PN> <link>"
     sf: float = None             # safety factor on the part's load case (strength.py); flagged under 2.0
+    fea: object = None           # stress.FEAResult when the load case was run on the real shape (stress.fea(...).apply)
     keeps: tuple = ()            # carried-over features from a prior design (INHERIT in the SPEC), checked by name
     gdt: tuple = ()              # datums and tolerances for the drawing, e.g. ("A: mounting face", "B: 1.6250 bore
                                  # +0.0000/-0.0005 (press 6807)", "4x #10-32 position 0.005 |A|B|"); dfm.py, references/dfm.md
@@ -98,6 +99,13 @@ class Module:
             if p.internal or p.pn in ok:
                 continue
             probs = part_issues(p)
+            from .drawing import drawing_issues
+            probs += drawing_issues(p, getattr(self, "stacks", []))
+            if p.sf is not None and p.fea is None and (p.role or "").lower() == "structure":
+                from .stress import available
+                if available():
+                    probs.append(REVIEW + "safety factor is from a hand calc only. Run stress.fea on the real shape "
+                                 "(pockets, fillets and holes are where the hand calc has no term)")
             rev = [x[len(REVIEW):] for x in probs if x.startswith(REVIEW)]
             if any(x.startswith("GD&T: locates") for x in rev):        # one line for all of these, not one per part
                 self.review.setdefault("GD&T", []).append(p.pn)
@@ -117,6 +125,12 @@ class Module:
                 out.setdefault(pn, []).append("carried-over features missing: " + ", ".join(miss))
         for name, msgs in self._system_checks().items():
             out.setdefault(name, []).extend(msgs)
+        for key, items in (("STACKS", getattr(self, "stacks", [])), ("JOINTS", getattr(self, "joints", []))):
+            for c in items:
+                if c.fails:
+                    out.setdefault(key, []).extend(c.fails)
+                if c.reviews:
+                    self.review.setdefault(key, []).extend(c.reviews)
         tr = getattr(self, "traces", {})
         for fid, txt in getattr(self, "functions", {}).items():
             if fid not in tr:
@@ -240,6 +254,17 @@ class Module:
         """A cut that had to return because a measured requirement failed without it. broke is that requirement
         and its number. Do not call this to make a ratio look right."""
         self.deleted(name, why, True, broke)
+
+    def stack(self, s):
+        """A tolerance stack-up (stackup.stack). Fails go to the gate, reviews to the report, and its allocated
+        tolerances to the drawings of the parts it names."""
+        self.stacks = getattr(self, "stacks", []) + [s]
+        return s
+
+    def joint(self, c):
+        """A bolted joint or bearing check (joints.bolt_joint / joints.bearing_life)."""
+        self.joints = getattr(self, "joints", []) + [c]
+        return c
 
     def mass_budget(self, lb, source=""):
         """Module mass cap from SPEC LIMITS. Over budget fails the gate. A blank budget does not."""
@@ -559,4 +584,12 @@ def _report(root, mod, mr, chk, changed, removed, qual=None):
               + ", ".join(unsourced)]
     if getattr(mod, "declared", None):
         L += ["", "Declared designed gaps:"] + [f"- {d}" for d in mod.declared]
+    feas = [p for p in mod.parts if getattr(p, "fea", None) is not None]
+    if feas:
+        L += ["", "Stress runs on the real shape (FEA):"] + [f"- {p.pn}: {p.fea.summary()}" for p in feas]
+    for title, items in (("Tolerance stacks:", getattr(mod, "stacks", [])), ("Joints and bearings:", getattr(mod, "joints", []))):
+        if items:
+            L += ["", title]
+            for c in items:
+                L += [f"- {c.report().splitlines()[0]}"] + [f"  {x}" for x in c.report().splitlines()[1:]]
     open(os.path.join(root, "report.md"), "w").write("\n".join(L) + "\n")

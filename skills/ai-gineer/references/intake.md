@@ -85,6 +85,8 @@ written. A confirmed lock is not reopened because you thought of a cleverer part
    must be real catalog parts. No vendor is assumed.
 5. **Loads.** Robot weight, wheel load, motor stall torque, side and impact loads, and the safety factor
    you want (under 1 always fails; 1 to 2 gets flagged for your call). These become LOADS and set every load-path part.
+   Also how long it must run (hours at what speed, for bearings and wear) and which results have a real band
+   (backlash, end float, a gap that must stay open), since those set the stack-ups and so the tolerances.
 6. **How it's made.** For each part type, two routes: the industry route at the real volume, and the shop route for what can be made now. Which shop and machines, which quantities. The process follows the role (`references/process-select.md`). A barrier takes the lightest process that meets it. A preferred alloy or a preferred shop is a constraint, or it is not decided.
 7. **Packaging.** Top height, footprint, mass budget, mounting interface, and what it must clear.
    Mass is a requirement. Default: report mass against the budget; heavier than the reference needs a new requirement.
