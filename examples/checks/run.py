@@ -81,3 +81,47 @@ m.joint(bolt_joint("plate to frame", "10-32", "alloy SHCS", n=4, into="6061-T6",
 q = m.quality()
 print("fails:", {k: v for k, v in q.items() if k in ("STACKS", "JOINTS", "EX-1")})
 print("reviews:", {k: v for k, v in m.review.items() if k in ("STACKS", "JOINTS", "EX-1")})
+
+print("\n=== 6. Sheet metal: unfold the part and check the blank (5052-H32, 0.090 thick, R0.090 bends)")
+from build123d import Rot
+from aigineer.sheetflat import flat_issues, flat_png
+T, RI = 0.090, 0.090
+
+
+def plate(x0, x1, y0, y1):
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, T / 2) * Box(x1 - x0, y1 - y0, T)
+
+
+def flange_x(x, y0, y1, H, d=1):
+    """A bend up along the edge at x (flange toward +x for d=1), y0..y1, flange top H above the plate."""
+    L, cy = y1 - y0, (y0 + y1) / 2
+    ring = Pos(x, cy, T + RI) * Rot(90, 0, 0) * (Cylinder(RI + T, L) - Cylinder(RI, L))
+    bend = ring & (Pos(x + d * (RI + T) / 2, cy, (T + RI) / 2) * Box(RI + T, L, T + RI))
+    return bend + Pos(x + d * (RI + T / 2), cy, T + RI + (H - RI) / 2) * Box(T, L, H - RI)
+
+
+def flange_y(y, x0, x1, H, d=1):
+    L, cx = x1 - x0, (x0 + x1) / 2
+    ring = Pos(cx, y, T + RI) * Rot(0, 90, 0) * (Cylinder(RI + T, L) - Cylinder(RI, L))
+    bend = ring & (Pos(cx, y + d * (RI + T) / 2, (T + RI) / 2) * Box(L, RI + T, T + RI))
+    return bend + Pos(cx, y + d * (RI + T / 2), T + RI + (H - RI) / 2) * Box(L, T, H - RI)
+
+
+cases = {
+    "flanges on both edges of an inside corner": (plate(0, 4, 0, 4) - Pos(3, 3, 0) * Box(2, 2, 1))
+        + flange_x(2, 2.0, 4.0, 1.0) + flange_y(2, 2.0, 4.0, 1.0),
+    "same part, one flange shortened to clear the other": (plate(0, 4, 0, 4) - Pos(3, 3, 0) * Box(2, 2, 1))
+        + flange_x(2, 2.0, 4.0, 1.0) + flange_y(2, 3.3, 4.0, 1.0),
+    "flange too short for a brake": plate(0, 3, 0, 2) + flange_x(3, 0, 2, 0.2),
+    "folded corner with no bend radius": plate(0, 3, 0, 2) + Pos(3 - T / 2, 1, 0.5) * Box(T, 2, 1.0),
+    "hole 0.05 from the bend": (plate(0, 3, 0, 2) + flange_x(3, 0, 2, 1.0)) - Pos(2.85, 1, 0) * Cylinder(0.1, 1),
+}
+for name, shp in cases.items():
+    sp = Part("EX-S", name[:30], "AL", "sheet_metal", shp, grade="5052-H32 0.090")
+    iss = flat_issues(sp)
+    print(f"{name}:")
+    for x in iss or ["clean"]:
+        print("   ", x)
+sp = Part("EX-S", "inside corner", "AL", "sheet_metal", cases["flanges on both edges of an inside corner"])
+flat_png(sp, os.path.join(OUT, "EX-S_inside_corner_flat.png"))
+print("wrote out/EX-S_inside_corner_flat.png (overlap shaded red)")

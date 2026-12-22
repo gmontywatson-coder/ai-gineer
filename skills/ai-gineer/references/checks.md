@@ -64,6 +64,29 @@ find out which before you act on either.
 - A life far above the need says a smaller, lighter bearing may do, unless the shaft size, stiffness or a static
   shock load sets it. Say which.
 
+## Bent sheet: does the blank exist? (`sheetflat.py`, runs in the gate for `sheet_metal`)
+A bent part is made backwards: a flat blank is cut, then bent one line at a time. A 3D model can look finished and
+still have no blank: two flanges off neighboring edges of an inside corner fold into the same spot of the flat sheet,
+a fold has no radius, a flange is too short for the brake to grip. So the gate unfolds the solid itself (it trusts no
+flat pattern) and checks what the shop will meet:
+- **Overlap** (fails): two regions of the blank land on the same spot. Shorten or notch one flange, move it to
+  another edge, or split the part and join the pieces (rivets, screws, a weld).
+- **Gaps** in the blank under the thickness (review) or under a kerf (fails): the cut can't leave that web.
+- **Bend ends in material with no relief** (review): the corner tears or bulges. Cut a relief at least the
+  thickness wide and past the bend, or end the bend at an edge.
+- **Short flanges** (review, fails under half): the brake needs about 4x thickness past the bend, or the vendor's
+  minimum when the vendor publishes one.
+- **Holes and slots near a bend** (review under 2.5x t + radius, fails under 2x t): they stretch into ovals.
+- **Not a brake bend** (fails): a fold with no radius, a conical or twisted bend, or a skin that closes on itself
+  (that is a weldment, not a blank).
+- **Narrow channels** (review): flanges taller than the channel is wide may hit the punch or each other; the bend
+  order and tooling decide.
+- The blank then goes through the cut-plate rules (hole size for the thickness, edge distance).
+The export writes each bent part's blank to `flat/` as DXF (what the shop cuts) and PNG (overlaps shaded). Look at
+the PNG: if the blank looks wrong, the 3D model is wrong. Bend allowance uses a K factor (0.44 est, or the vendor's).
+The doubt goes both ways: when a flange keeps failing, ask whether the flange is needed at all, or whether two
+simpler blanks joined together beat one clever one.
+
 ## Bought parts and their files
 The plugin does not keep a parts catalog: it can make anything, so the user's real parts are the source. When a
 build needs a bought part (screw, bearing, motor, insert, gear, extrusion), ask the user for the maker's part number

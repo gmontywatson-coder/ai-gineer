@@ -210,6 +210,9 @@ def sheet_issues(part, proc):
                     out.append(REVIEW + f"{tag} bend R{r:.3f}, but SendCutSend bends {tk:.3f} 5052 at R{vr:.3f} "
                                f"(min flange {tab[tk][2]:.3f}): model their radius so the flat pattern matches")
                     break
+    if proc == "sheet_metal":
+        from .sheetflat import flat_issues
+        out += flat_issues(part)
     if proc == "tube_frc":
         out += tube_issues(part)
     return out

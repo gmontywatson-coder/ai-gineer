@@ -150,6 +150,8 @@ as the way to hit a want gets built while the want never gets written down.
   patterns across parts. Center the nominal and take the driver out of the chain by design before tightening
   anything. Bolted joints (`joints.bolt_joint`) and bearings (`joints.bearing_life`, maker's C and C0) are checked
   with their loads, the same way: `m.joint(c)`.
+- A bent sheet part is only real if its flat blank exists: the gate unfolds it and fails a blank that overlaps
+  itself, a fold with no radius, a flange the brake can't hold (`references/checks.md`). Read the flat PNG it writes.
 - An interface is finished in this pass: vendor pattern, pilot or removal feature, load path into the
   parent, edge break. Do not report a prism with holes.
 - Detail to a usable part: real involute teeth (`spur_gear`, thinned for backlash), bearings as races and

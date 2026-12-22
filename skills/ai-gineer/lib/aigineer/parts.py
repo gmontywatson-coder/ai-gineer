@@ -470,6 +470,7 @@ class Module:
         <module>_full.step            every part as a named body (Onshape keeps the names)
         <module>_simple.step          simplified bodies (gear/pulley disks) for layout and fast loading
         BOM.csv, check.json, report.md, DRAWINGS.md (datums/fits per part), manifest.json (geometry hash per part: what changed since last drop)
+        flat/<pn>_<name>.dxf and .png  bent sheet parts: the unfolded blank (from the solid, not trusted from anywhere)
         STEP files carry true size: model numbers are inches, export converts (file unit mm)."""
         root = os.path.join(out_dir, self.name)
         if not self.parts:
@@ -482,6 +483,17 @@ class Module:
             path = os.path.join(root, "parts", fn)
             export_step(p.shape, path, unit=Unit.IN, timestamp=ts)
             manifest[p.full_name] = dict(file=f"parts/{fn}", sha1=_geom_hash(p.shape))
+        for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
+            if "sheet_metal" in (p.process or ""):
+                try:
+                    from .sheetflat import flat_dxf, flat_png
+                    os.makedirs(os.path.join(root, "flat"), exist_ok=True)
+                    base = os.path.join(root, "flat", _safe(f"{p.pn}_{p.name}"))
+                    fl = flat_dxf(p, base + ".dxf")
+                    if fl.ok:
+                        flat_png(p, base + ".png")
+                except Exception:
+                    pass
         full = Compound(children=[p.shape for p in self.parts]); full.label = self.name
         export_step(full, os.path.join(root, f"{self.name}_full.step"), unit=Unit.IN, timestamp=ts)
         if simple:
