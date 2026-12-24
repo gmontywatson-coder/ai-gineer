@@ -672,6 +672,13 @@ class Module:
                         flat_png(p, base + ".png")
                 except Exception:
                     pass
+        try:                                      # the material's color travels with each body (viewers, Onshape)
+            from build123d import Color
+            from .render import COLORS
+            for p in self.parts:
+                p.shape.color = Color(COLORS.get(p.mat, "#999999"))
+        except Exception:
+            pass
         full = Compound(children=[p.shape for p in self.parts]); full.label = self.name
         export_step(full, os.path.join(root, f"{self.name}_full.step"), unit=Unit.IN, timestamp=ts)
         if simple:

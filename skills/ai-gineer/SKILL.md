@@ -66,6 +66,8 @@ The order of work, at every scale (`references/decisions.md`):
    fillets until they say that package is the object, or "just go". Run `m.package_check()` on it: the sweeps,
    clearances, open space, interfaces, mass and each gear mesh (`m.mesh(mesh(...))`: center distance, face,
    bending and contact at the SPEC load) on plain envelopes, so what would kill the layout shows up now.
+   Where Claude's 3D Builds is available, put the package on it for the person to drag, and read the sizes back
+   into the SPEC (`references/3d-builds.md`).
 The SPEC ends up with FUNCTIONS, INHERIT, LOADS, VENDOR_STEPS, SERVICE, INTERFACES, KEEP_OPEN, LOCKS, CHALLENGES
 and DELETED. Project choices go in `<module>/CONSTRAINTS.md`; the plugin has no project defaults. This is what keeps
 a build from guessing: a requirement nobody wrote down gets redesigned into something else, and a material offered
@@ -200,6 +202,8 @@ as the way to hit a want gets built while the want never gets written down.
   any you kept, with whose requirement. A part finished on a constraint you invented is not done.
 - Between edits, `m.check_changed()` reruns the same checks on what changed and everything it can reach, and reuses
   the rest. Use it to iterate; it is not the final word.
+- After an export, the full STEP can open in Claude's 3D Builds as a viewer the person can click, section and
+  explode (`references/3d-builds.md`). Their comments come back as feedback; the build stays the source.
 - Run `m.export(out_dir, simple=True)`: it always runs the full check from scratch, and writes per-part STEP, the full and simple assembly STEP,
   BOM.csv, check.json, report.md, manifest.json (what changed since the last drop) and iso/top PNGs.
 - Read the PNGs (and `render(m, path, only=[pn], elev=..)` close-ups of the part you just made) and

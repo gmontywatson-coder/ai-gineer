@@ -34,6 +34,8 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Smooth shapes without fighting the fillet kernel: corners rounded in the sketch, swoops swept along a path
   around a keep-out, a fillet planner (inside before outside, big before small, exact cuts last), and a
   smoothness check with a reflection-stripe render.
+- Claude's 3D Builds as a viewer for any export (parts named, colored and weighed as in the build) and as a
+  package-stage sketchpad whose dragged sizes come back into the SPEC (`references/3d-builds.md`).
 - `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
   DFM, molding, process selection, engineering checks, drawings and tolerance cost, good-part references, and a knowledge index loaded on demand. No project's
   constraints live here; each project keeps its own `CONSTRAINTS.md`.

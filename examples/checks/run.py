@@ -199,3 +199,22 @@ print("  creases:", notes[:3] or "none")
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(out, exist_ok=True)
 print("  stripes:", zebra_png([arm], os.path.join(out, "arm_stripes.png")))
+
+print("\n=== 10. Package stage on 3D Builds: write the layout, read the dragged sizes back, check them")
+import shutil
+from aigineer import package_partdown, read_package, apply_package
+pk2 = Module("package round trip")
+pk2.add(Part("PK-1", "Motor envelope", "FE", "bought", Pos(0, 0, -2.0) * cyl(0, 0, 1.0, 0, 2.0), group="frame"))
+pk2.add(Part("PK-3", "Gear 60T envelope", "FE", "bought", cyl(1.75, 0, 1.3, 0.0, 0.25), group="gear"))
+pk2.add(Part("PK-4", "Cover plate", "AL", "router", box(-1.0, 2.8, -1.4, 1.4, 0.56, 0.68), group="frame"))
+proj = os.path.join(out, "package_project")
+shutil.rmtree(proj, ignore_errors=True)
+print("  wrote", package_partdown(pk2, proj))
+p3 = os.path.join(proj, "pk_3.part.txt")                         # as the page saves a dragged size: in mm
+txt3 = open(p3).read().replace("param x: length = 1.7500 inch", "param x: length = 50.8")
+open(p3, "w").write(txt3)
+vals = read_package(proj)
+print("  moved:", apply_package(pk2, vals))
+for k, v in pk2.package_check().items():
+    for x in v:
+        print(f"  {k}: {x}")
