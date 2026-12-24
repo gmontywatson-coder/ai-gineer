@@ -64,8 +64,15 @@ that is not structure, and the part gets heavier. Ask which sentence is the requ
 shape they named. If they lock the shape, write their name, the date, and why, and build it. Do not ask
 again in the next section.
 
-A later message that names a new solution gets the same treatment, once, if it fights a want already
-written. A confirmed lock is not reopened because you thought of a cleverer part.
+The same holds for every message after the intake, and most of all for feedback on a model they have just
+looked at. Engineers tend to answer with a fix ("make it swoop round", "move it to the other side", "use a
+bigger one") rather than the thing they want. Read each fix for the goal it serves. If that goal is not
+already written, it is a new want: write it in the SPEC in plain words and tell them in one line how you read
+it, so they can correct it. Then treat their fix as the first candidate, not the answer: lay out the
+other ways to reach the same goal, judge them all against every want already written, and build the one that
+does best. If that is their fix, say why in a line. If it is not, bring the comparison and let them choose.
+If their fix fights a want already written, say so once. A confirmed lock is not reopened because you thought
+of a cleverer part.
 
 
 ## The questions (drop any that are already answered)

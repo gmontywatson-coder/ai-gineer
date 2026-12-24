@@ -22,7 +22,15 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Engineering checks that doubt their own answers: stress on the real shape (FEA, compared across two meshes and
   against the hand calc), tolerance stack-ups (worst case and statistical, the driver named, the loosest tolerances
   that still work), bolted joints (preload, thread strip in soft materials, slip, separation, a starting torque)
-  and bearing life, and one-page quote-ready drawings that keep tolerances loose unless a fit or a stack says otherwise.
+  and bearing life, gear meshes (center distance, face, bending and contact), and one-page quote-ready drawings that
+  keep tolerances loose unless a fit or a stack says otherwise.
+- Checks in the order that saves the most time: the ones that can kill a layout (sweeps, clearances between moving
+  groups, interfaces, mass, gear meshes) run on plain envelopes at the package stage (`m.package_check()`); while
+  iterating, `m.check_changed()` remeasures only what a changed part can reach and reuses the rest; every export
+  runs the full check from scratch.
+- Builds that redo only what changed: `@part_cache` part functions keyed on their code, arguments and the SPEC
+  numbers they read (DEPENDS.md lists what each number drives), plain and detail stages cached apart, unchanged
+  STEP files kept, and `safe_fillet` that steps a radius down and logs every edge it could not blend.
 - `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
   DFM, molding, process selection, engineering checks, drawings and tolerance cost, good-part references, and a knowledge index loaded on demand. No project's
   constraints live here; each project keeps its own `CONSTRAINTS.md`.
@@ -31,7 +39,7 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - `agents/cad-section-builder.md`: a subagent for building sections in parallel.
 - `examples/idler_gear/`: a self-contained example and test (an idler gear on two bearings between two gears).
   Run `python3 examples/idler_gear/build.py`; output goes to `examples/idler_gear/out/` (git-ignored).
-- `examples/checks/`: worked cases for the stress, stack-up, joint, bearing and drawing checks
+- `examples/checks/`: worked cases for the stress, stack-up, joint, bearing, drawing, sheet and package-stage checks
   (`python3 examples/checks/run.py`).
 
 ## Install in Claude Code (full plugin)
@@ -48,7 +56,8 @@ The slash commands and the section-builder subagent are Claude Code features; el
 
 ## Daily loop
 `/cad-intake gearbox` (a design-review interrogation, then a restatement; send vendor STEPs) -> `/cad-new-module gearbox`
--> edit SPEC -> `/cad-build gearbox/gears` -> review PNGs and report -> `/cad-drop gearbox`
+-> edit SPEC -> `/cad-build gearbox/gears` (changed-parts check between edits) -> review PNGs and report
+-> `/cad-drop gearbox` (full check)
 -> import/Update + Version in Onshape -> teammates comment on the version -> Claude edits SPEC/section ->
 next drop. Keep the module code in git so changes go through branches and pull requests.
 

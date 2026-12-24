@@ -63,7 +63,9 @@ The order of work, at every scale (`references/decisions.md`):
    hangs on it and what would beat it, the givens with the most depending on them first, carried-over parts
    included. Send the ones that should change as their own list, and write the table to the SPEC's `CHALLENGES`.
 4. Package only, and stop: bought parts, frame, envelope, mass, service arrows, keep-outs. No teeth, covers or
-   fillets until they say that package is the object, or "just go".
+   fillets until they say that package is the object, or "just go". Run `m.package_check()` on it: the sweeps,
+   clearances, open space, interfaces, mass and each gear mesh (`m.mesh(mesh(...))`: center distance, face,
+   bending and contact at the SPEC load) on plain envelopes, so what would kill the layout shows up now.
 The SPEC ends up with FUNCTIONS, INHERIT, LOADS, VENDOR_STEPS, SERVICE, INTERFACES, KEEP_OPEN, LOCKS, CHALLENGES
 and DELETED. Project choices go in `<module>/CONSTRAINTS.md`; the plugin has no project defaults. This is what keeps
 a build from guessing: a requirement nobody wrote down gets redesigned into something else, and a material offered
@@ -82,8 +84,23 @@ as the way to hit a want gets built while the want never gets written down.
   and list it under OPEN in the report.
 - If the layout is still moving (another person or session is editing the SPEC), ask which revision is
   current and assert it in the build (`assert S.SPEC_REV == "C"`).
+- A big revision starts clean unless the user says otherwise. Carry the decisions: the SPEC numbers, the
+  constraints and who owns each, the ledgers, what was deleted and why, the bought parts and their STEPs, the
+  layout as frozen numbers. Do not carry the old geometry code or load the old revision's exported parts to
+  move them. Old code holds the old layout's workarounds (retries, patches, offsets for a part that has since
+  moved), and each copy buries the next design under them. Write each section again from the SPEC, plain stage
+  first. If the old code solved something hard, write down what it solved in the ledger and solve it again on
+  the new geometry. A small revision (a moved hole, a new thickness) edits in place.
+- Feedback during the build gets the intake's treatment: a fix they propose is a candidate for the goal behind
+  it. Name that goal, write it down if it is new, and build whichever way serves it and the other wants best
+  (`references/intake.md`, Want, then proposal).
 
 ## 4. Build section by section, part by part
+- Wrap the SPEC (`S = track(spec)`) and put each part's geometry in a function under `@part_cache`, the plain
+  body and its detail as two functions (`plate(plate_plain())`). An unchanged part then loads in milliseconds,
+  a change to one SPEC number rebuilds only the parts that read it, a late fillet change redoes only the detail,
+  and the export writes DEPENDS.md (each SPEC entry and the parts it drives) and rewrites only changed STEPs.
+  A part function reads only the SPEC, its arguments and the library, or the cache cannot see what it depends on.
 - Follow the stages in `references/decisions.md`. Package first, and do not detail it until it is settled.
   Mechanism and structure stay plain solids until you have done the reconsider step in writing: every
   limit you added and the user did not lock, with its owner and its source (`references/investigate.md`),
@@ -178,7 +195,9 @@ as the way to hit a want gets built while the want never gets written down.
 ## 5. Check, LOOK, and do a second pass before you report
 - Before the finish look, write the stage-4 list: constraints you imposed, the ones you deleted, and
   any you kept, with whose requirement. A part finished on a constraint you invented is not done.
-- Run `m.export(out_dir, simple=True)`: it writes per-part STEP, the full and simple assembly STEP,
+- Between edits, `m.check_changed()` reruns the same checks on what changed and everything it can reach, and reuses
+  the rest. Use it to iterate; it is not the final word.
+- Run `m.export(out_dir, simple=True)`: it always runs the full check from scratch, and writes per-part STEP, the full and simple assembly STEP,
   BOM.csv, check.json, report.md, manifest.json (what changed since the last drop) and iso/top PNGs.
 - Read the PNGs (and `render(m, path, only=[pn], elev=..)` close-ups of the part you just made) and
   compare them with what you meant. This catches silent failures numbers miss (a cut that went the

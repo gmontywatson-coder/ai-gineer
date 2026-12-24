@@ -125,3 +125,54 @@ for name, shp in cases.items():
 sp = Part("EX-S", "inside corner", "AL", "sheet_metal", cases["flanges on both edges of an inside corner"])
 flat_png(sp, os.path.join(OUT, "EX-S_inside_corner_flat.png"))
 print("wrote out/EX-S_inside_corner_flat.png (overlap shaded red)")
+
+print("\n=== 7. Package stage: the hard checks on plain envelopes, before any detail")
+from aigineer import Module, mesh
+pk = Module("package example")
+motor = Pos(0, 0, -1.0) * Cylinder(1.0, 2.0)                       # motor envelope (catalog size, est)
+pinion = Pos(0, 0, 0.125) * Cylinder(0.50, 0.25)                    # 24T 24 DP tip disk
+gear = Pos(1.75, 0, 0.125) * Cylinder(1.30, 0.25)                   # 60T 24 DP tip disk
+cover = Pos(0.9, 0, 0.62) * Box(3.8, 2.8, 0.12)                     # cover plate over both
+pk.add(Part("PK-1", "Motor envelope", "SC", "bought", motor, group="frame"))
+pk.add(Part("PK-2", "Pinion 24T envelope", "SC", "bought", pinion, group="pinion", allow=("PK-1",)))   # on the motor shaft
+pk.add(Part("PK-3", "Gear 60T envelope", "SC", "bought", gear, group="gear"))
+pk.add(Part("PK-4", "Cover plate", "AL", "router", cover, group="frame"))
+pk.removal("motor out the bottom", ["PK-1", "PK-2"], [(0, 0, -3.0)])
+pk.removal("gear out the top", ["PK-3"], [(0, 0, 1.5)], remove=[])
+pk.mesh(mesh("motor pair", 24, 60, 24, center=((0, 0, 0), (1.75, 0, 0)), torque1=40, face=(0.25, 0.25),
+             grade1="4140 HT 28-32 HRC", src="example load: 40 in-lbf at the current limit"), pns=("PK-2", "PK-3"))
+res = pk.package_check()
+for k, v in res.items():
+    for x in v:
+        print(f"  {k}: {x}")
+print("  (the cover blocks the gear coming out the top; the mesh is checked before any tooth is drawn)")
+
+print("\n=== 8. Part cache, stages and the fillet fallback")
+import tempfile, time, types
+from build123d import Axis
+from aigineer import track, part_cache, safe_fillet, depends_on, box, cyl
+from aigineer import buildcache
+buildcache.CACHE_DIR = tempfile.mkdtemp()
+spec8 = types.SimpleNamespace(Z={"plate": (0.0, 0.25)}, PLATE={"w": 3.0, "r": 0.3})
+S8 = track(spec8)
+
+
+@part_cache(spec=S8)
+def bracket_plain():
+    z0, z1 = S8.Z["plate"]
+    w = S8.PLATE["w"]
+    return box(0, w, 0, 2, z0, z1) + box(0, 0.5, 0, 2, z0, 1.5)
+
+
+@part_cache(spec=S8)
+def bracket(plain):
+    b = safe_fillet(plain, plain.edges(), S8.PLATE["r"], tag="BR-1")       # blends first ...
+    return b - cyl(2.4, 1.0, 0.2, -0.1, 1.0)                                # ... then the exact bore
+
+
+for run in ("first build", "nothing changed"):
+    h0, b0 = buildcache.STATS["hits"], buildcache.STATS["built"]
+    t = time.time(); b = bracket(bracket_plain())
+    print(f"  {run}: {time.time() - t:.2f} s, {buildcache.STATS['built'] - b0} built, "
+          f"{buildcache.STATS['hits'] - h0} loaded from cache")
+print("  what PLATE.w drives:", depends_on("PLATE.w"), "| fillet notes:", buildcache.FILLET_LOG.get("BR-1"))

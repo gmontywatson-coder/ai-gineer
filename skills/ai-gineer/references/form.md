@@ -30,6 +30,11 @@ these is true:
 Draw the radius in the profile (an arc in the sketch, a revolve, a sweep, a loft). `fillet()` on the wreckage of
 a boolean is the fallback, and it is circular, which is enough when it is tangent and from the family. Do not
 stop at the intersection and call it a part.
+Order the detail so the blends are easy: plain body, then its blends, then the bores, pockets and holes that have
+to stay exact. A blend that must run into a bore is the one the kernel breaks. Use `safe_fillet(body, edges, r,
+tag=pn)`: it tries the edges together, then chain by chain, then edge by edge, stepping the radius down to half,
+and logs every reduced or sharp edge with its location. Those land on the part as review items, so a sharp edge
+is a decision someone makes, not one that slips through.
 
 ## 3. One radius family
 

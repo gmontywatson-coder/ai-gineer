@@ -21,15 +21,17 @@ E_PSI = {       # (est) typical tensile modulus
 
 
 def lewis_y(N):
-    """Lewis form factor, 20 deg full depth (est fit to the standard table)."""
+    """Lewis form factor y (circular-pitch form), 20 deg full depth (est fit to the standard table).
+    The diametral-pitch form is Y = pi * y (about 0.34 at 24 teeth)."""
     return 0.154 - 0.912 / N
 
 
 def gear_tooth_stress(torque, N, DP, face, kv=1.5):
-    """Lewis bending stress at the root (psi) for torque (in-lbf) on an N-tooth gear. kv: dynamic factor."""
+    """Lewis bending stress at the root (psi) for torque (in-lbf) on an N-tooth gear: kv Wt P / (F Y), Y = pi y.
+    kv: dynamic factor."""
     rp = N / (2.0 * DP)
     Wt = torque / rp
-    return kv * Wt * DP / (face * lewis_y(N))
+    return kv * Wt * DP / (face * math.pi * lewis_y(N))
 
 
 def cantilever_stress(F, L, b, h):

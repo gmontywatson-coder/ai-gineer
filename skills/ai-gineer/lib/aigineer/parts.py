@@ -71,6 +71,8 @@ class Module:
             raise ValueError(f"{part.pn} {part.name}: must be one valid solid (got {len(sols)})")
         else:
             part.shape = sols[0]
+        from .buildcache import SHAPE_SRC
+        part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md
         part.shape.label = part.full_name
         if any(p.pn == part.pn for p in self.parts):
             raise ValueError(f"duplicate part number {part.pn}")
@@ -98,9 +100,20 @@ class Module:
         for p in self.parts:
             if p.internal or p.pn in ok:
                 continue
-            probs = part_issues(p)
+            cache = getattr(self, "_cache", None)
+            if cache is not None:
+                qk = "part|" + _part_key(p)
+                if qk in cache["old"]:
+                    probs = list(cache["old"][qk]); self._stats["parts_reused"] = self._stats.get("parts_reused", 0) + 1
+                else:
+                    probs = part_issues(p); self._stats["parts_checked"] = self._stats.get("parts_checked", 0) + 1
+                cache["new"][qk] = list(probs)
+            else:
+                probs = part_issues(p)
             from .drawing import drawing_issues
             probs += drawing_issues(p, getattr(self, "stacks", []))
+            from .buildcache import FILLET_LOG
+            probs += [REVIEW + "fillet: " + n for n in FILLET_LOG.get(p.pn, [])]
             if p.sf is not None and p.fea is None and (p.role or "").lower() == "structure":
                 from .stress import available
                 if available():
@@ -125,7 +138,8 @@ class Module:
                 out.setdefault(pn, []).append("carried-over features missing: " + ", ".join(miss))
         for name, msgs in self._system_checks().items():
             out.setdefault(name, []).extend(msgs)
-        for key, items in (("STACKS", getattr(self, "stacks", [])), ("JOINTS", getattr(self, "joints", []))):
+        for key, items in (("STACKS", getattr(self, "stacks", [])), ("JOINTS", getattr(self, "joints", [])),
+                           ("MESH", getattr(self, "meshes", []))):
             for c in items:
                 if c.fails:
                     out.setdefault(key, []).extend(c.fails)
@@ -325,31 +339,38 @@ class Module:
     def _system_checks(self):
         from build123d import Pos, Box, Cylinder, Axis, Vector
         out = {}
+        cache = getattr(self, "_cache", None)
         for name, moving, path, remove, why in getattr(self, "removals", []):
-            mv = [self.get(pn).shape for pn in moving if any(p.pn == pn for p in self.parts)]
+            mvp = [self.get(pn) for pn in moving if any(p.pn == pn for p in self.parts)]
+            mv = [p.shape for p in mvp]
             obst = self._others(set(moving) | set(remove))
-            start = [o for o in obst if any(o.shape.distance_to(s) < 1e-4 for s in mv)]   # touching at the start
-            hit, at = None, (0.0, 0.0, 0.0)
+            # the swept box: everything the moving parts pass through. An obstacle outside it can't be hit.
+            lo = [min(s.bounding_box().min.X for s in mv), min(s.bounding_box().min.Y for s in mv),
+                  min(s.bounding_box().min.Z for s in mv)] if mv else [0, 0, 0]
+            hi = [max(s.bounding_box().max.X for s in mv), max(s.bounding_box().max.Y for s in mv),
+                  max(s.bounding_box().max.Z for s in mv)] if mv else [0, 0, 0]
+            at = [0.0, 0.0, 0.0]
+            slo, shi = list(lo), list(hi)
             for leg in path:
-                L = math.sqrt(sum(c * c for c in leg)); n = max(1, int(math.ceil(L / 0.05)))
-                for k in range(1, n + 1):
-                    off = tuple(at[i] + leg[i] * k / n for i in range(3))
-                    moved = [Pos(*off) * s for s in mv]
-                    for o in obst:
-                        bo = o.shape.bounding_box()
-                        for s in moved:
-                            bs = s.bounding_box()
-                            if bs.min.X > bo.max.X or bo.min.X > bs.max.X or bs.min.Y > bo.max.Y or \
-                                    bo.min.Y > bs.max.Y or bs.min.Z > bo.max.Z or bo.min.Z > bs.max.Z:
-                                continue
-                            ov = s & o.shape
-                            v = sum(x.volume for x in ov.solids()) if ov else 0.0
-                            if v > 1e-5:
-                                hit = (o.pn, off); break
-                        if hit: break
-                    if hit: break
-                if hit: break
-                at = tuple(at[i] + leg[i] for i in range(3))
+                at = [at[i] + leg[i] for i in range(3)]
+                slo = [min(slo[i], lo[i] + at[i]) for i in range(3)]; shi = [max(shi[i], hi[i] + at[i]) for i in range(3)]
+            def _in_sweep(o):
+                bo = o.shape.bounding_box()
+                return not (bo.min.X > shi[0] or bo.max.X < slo[0] or bo.min.Y > shi[1] or bo.max.Y < slo[1]
+                            or bo.min.Z > shi[2] or bo.max.Z < slo[2])
+            near = [o for o in obst if _in_sweep(o)]
+            rk = None
+            if cache is not None:
+                rk = "removal|" + hashlib.sha1((name + repr(path) + repr(sorted(remove)) + "|".join(
+                    _part_key(p, _PAIR_FIELDS) for p in mvp) + "|" + "|".join(
+                    sorted(_part_key(o, _PAIR_FIELDS) for o in near))).encode()).hexdigest()[:16]
+            if rk is not None and rk in cache["old"]:
+                hit = cache["old"][rk]
+                hit = (hit[0], tuple(hit[1])) if hit else None
+            else:
+                hit = _sweep_hit(mv, near, path)
+            if rk is not None:
+                cache["new"][rk] = list(hit) if hit else None
             if hit:
                 out.setdefault("SERVICE", []).append(
                     f"{name}: {', '.join(moving)} hit {hit[0]} after moving ({hit[1][0]:.2f}, {hit[1][1]:.2f}, "
@@ -434,6 +455,10 @@ class Module:
         out = []
         P = self.parts
         boxes = [p.shape.bounding_box() for p in P]
+        gh = [None] * len(P)
+        cache = getattr(self, "_cache", None)
+        keys = [_part_key(p, _PAIR_FIELDS) for p in P] if cache is not None else None
+        stats = self._stats = getattr(self, "_stats", {}); stats.update(pairs_measured=0, pairs_reused=0, pairs_far=0, pairs_rough=0)
         for i in range(len(P)):
             for j in range(i + 1, len(P)):
                 a, b = P[i], P[j]
@@ -442,26 +467,157 @@ class Module:
                 if a.internal or b.internal or (a.kit and a.kit == b.kit):
                     continue
                 allowed = b.pn in a.allow or a.pn in b.allow
+                if allowed:                      # an allowed pair can never report: no need to measure it
+                    continue
                 need = self.rules.get((a.pn, b.pn), self.rules.get((b.pn, a.pn), rule))
                 moving = a.group != b.group
                 ba, bb = boxes[i], boxes[j]
                 sep = max(ba.min.X - bb.max.X, bb.min.X - ba.max.X, ba.min.Y - bb.max.Y, bb.min.Y - ba.max.Y,
                           ba.min.Z - bb.max.Z, bb.min.Z - ba.max.Z)
-                if sep > (need if moving else touch) + 0.01:
+                if sep > (need if moving else touch) + 0.01:     # boxes too far apart to matter: exact and cheap
+                    stats["pairs_far"] = stats.get("pairs_far", 0) + 1
                     continue
+                if cache is not None:
+                    ck = "pair|" + "|".join(sorted((keys[i], keys[j]))) + f"|{need}|{touch}"
+                    if ck in cache["old"]:
+                        res = cache["old"][ck]
+                        cache["new"][ck] = res
+                        stats["pairs_reused"] += 1
+                        if res:
+                            r = dict(res); r["a"], r["b"] = a.full_name, b.full_name
+                            out.append(r)
+                        continue
+                    found = len(out)
+                gate = need if moving else touch
+                if getattr(self, "rough_first", True):
+                    from .rough import lower_bound
+                    if gh[i] is None:
+                        gh[i] = _geom_hash(a.shape)
+                    if gh[j] is None:
+                        gh[j] = _geom_hash(b.shape)
+                    if lower_bound(a.shape, b.shape, gh[i], gh[j]) > gate + 0.005:
+                        stats["pairs_rough"] = stats.get("pairs_rough", 0) + 1     # mesh bound clears it: exact
+                        if cache is not None:
+                            cache["new"][ck] = None
+                        continue
+                stats["pairs_measured"] += 1
                 d = a.shape.distance_to(b.shape)
                 if d < touch:
                     ov = (a.shape & b.shape)
                     vol = sum(s.volume for s in ov.solids()) if ov else 0.0
                     if vol > 1e-6 and not allowed:
                         out.append(dict(a=a.full_name, b=b.full_name, kind="overlap", vol_in3=round(vol, 6)))
+                        if cache is not None:
+                            cache["new"][ck] = out[-1]
                         continue
                 if moving and not allowed:
                     wc = d - a.surface_tol - b.surface_tol
                     if d < need or wc < need:
                         out.append(dict(a=a.full_name, b=b.full_name, kind="clearance", need=need,
                                         nominal=round(d, 4), worst=round(wc, 4)))
+                if cache is not None:
+                    cache["new"][ck] = out[found] if len(out) > found else None
         return out
+
+    def _write_depends(self, root):
+        """DEPENDS.md: each SPEC entry and the parts built from it (from the part cache's record of what each part
+        function read). Change one entry and these are the parts that rebuild and get a new STEP."""
+        from .buildcache import all_deps
+        by = {}
+        for p in self.parts:
+            for path in all_deps(getattr(p, "built_by", "")):
+                by.setdefault(path.rstrip("?"), set()).add(p.pn)
+        if not by:
+            return
+        untracked = [p.pn for p in self.parts if not getattr(p, "built_by", "")]
+        L = [f"# {self.name}: what each SPEC entry drives", "",
+             "From the last build of each cached part function (a part reads more only if its code changes).", ""]
+        L += [f"- {k}: {', '.join(sorted(v))}" for k, v in sorted(by.items())]
+        if untracked:
+            L += ["", "Built outside the part cache (rebuilt every run, dependencies not recorded): " + ", ".join(untracked)]
+        open(os.path.join(root, "DEPENDS.md"), "w").write("\n".join(L) + "\n")
+
+    # ---------------- while iterating: recheck only what changed ----------------
+    def check_changed(self, cache_path=None, rule=CLEARANCE_MOVING):
+        """The same clearance, quality and service checks as export, but reusing every result whose inputs did not
+        change since the last run (the cache holds each pair, part and service sweep with a fingerprint of its
+        inputs). A pair is measured again when either part changed; a part's quality when anything about it changed;
+        a sweep when a moving part or anything inside its swept box changed. So a changed part is checked against
+        every neighbour it can reach, and nothing unchanged is measured twice. A change to the library's own rules
+        throws the whole cache away. Returns (problems, quality, stats). This is a working check: export() always
+        runs the full check from scratch, whatever this said."""
+        import time as _t
+        path = cache_path or os.path.join(".aigineer_cache", _safe(self.name) + ".json")
+        old = {}
+        if os.path.exists(path):
+            try:
+                d = json.load(open(path))
+                if d.get("lib") == _lib_version() and d.get("rule") == rule:
+                    old = d.get("entries", {})
+            except Exception:
+                old = {}
+        self._cache = dict(old=old, new={})
+        self._stats = dict(parts_checked=0, parts_reused=0)
+        t0 = _t.time()
+        try:
+            chk = self.check(rule)
+            qual = self.quality()
+        finally:
+            cache, self._cache = self._cache, None
+        stats = dict(self._stats, seconds=round(_t.time() - t0, 1), cache_entries=len(cache["new"]),
+                     mode="changed only" if old else "full (no usable cache yet)")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        json.dump(dict(lib=_lib_version(), rule=rule, entries=cache["new"]), open(path, "w"))
+        self.last_check_mode = stats["mode"]
+        print(f"check ({stats['mode']}): {stats.get('pairs_measured', 0)} pairs measured, "
+              f"{stats.get('pairs_reused', 0)} reused; {stats['parts_checked']} parts checked, "
+              f"{stats['parts_reused']} reused; {stats['seconds']} s. The full check runs at export.", flush=True)
+        return chk, qual, stats
+
+    # ---------------- at the package stage: the hard checks on plain shapes ----------------
+    def package_check(self, rule=CLEARANCE_MOVING):
+        """Run the checks that decide whether the arrangement can work, before any detail goes in: clearance between
+        motion groups, every service and motion sweep, open space, frame interfaces, intake locks, mass budget and
+        every declared gear mesh (center distance, face overlap, tooth bending and contact). Each part stands in as
+        its plain body (Part.simple, else its shape): give a part an envelope that is at least as big as the real one
+        will be (motor envelopes, gear tip disks, swept volumes), or a clash found later in detail was hiding here.
+        Part quality and DFM wait for real parts. Returns {name: [problems]}."""
+        saved = [(p, p.shape) for p in self.parts]
+        out = {}
+        try:
+            for p in self.parts:
+                if p.simple is not None:
+                    p.shape = p.simple.solids()[0] if p.simple.solids() else p.simple
+            for c in self.check(rule):
+                out.setdefault("CLEARANCE", []).append(
+                    f"{c['a']} vs {c['b']}: {c['kind']}" + (f" {c.get('nominal')} (need {c.get('need')})"
+                                                             if c["kind"] == "clearance" else f" {c.get('vol_in3')} in^3"))
+            for k, v in self._system_checks().items():
+                out.setdefault(k, []).extend(v)
+            mr = self.mass_report()
+            cap = getattr(self, "mass_cap", None)
+            if cap and mr["mass_lb"] > cap[0]:
+                out.setdefault("MASS", []).append(f"plain-body mass {mr['mass_lb']} lb is over the {cap[0]} lb budget")
+        finally:
+            for p, sh in saved:
+                p.shape = sh
+        for m in getattr(self, "meshes", []):
+            if m.fails:
+                out.setdefault("MESH", []).extend(m.fails)
+            if m.reviews:
+                out.setdefault("MESH (review)", []).extend(m.reviews)
+        self.package_result = out
+        return out
+
+    def mesh(self, c, pns=()):
+        """A gear mesh check (gearcheck.mesh). Runs in package_check and in the full gate. pns: the two gears' part
+        numbers; their teeth run inside each other's tip circle by design, so the pair is allowed in the clearance
+        check (the mesh check is what judges them)."""
+        self.meshes = getattr(self, "meshes", []) + [c]
+        if len(pns) == 2 and all(any(p.pn == x for p in self.parts) for x in pns):
+            a, b = self.get(pns[0]), self.get(pns[1])
+            a.allow = tuple(a.allow) + (b.pn,); b.allow = tuple(b.allow) + (a.pn,)
+        return c
 
     # ---------------- export ----------------
     def export(self, out_dir, simple=False, previews=True):
@@ -478,11 +634,23 @@ class Module:
         os.makedirs(os.path.join(root, "parts"), exist_ok=True)
         ts = "2000-01-01T00:00:00"
         manifest = {}
+        self._steps_written = 0
+        prev_files = {}
+        try:                                      # last drop's hashes: an unchanged part keeps its STEP file
+            pm = json.load(open(os.path.join(root, "manifest.json")))
+            if pm.get("lib") == _lib_version():   # a library change may change how STEP is written: write them all
+                for v in pm.get("parts", {}).values():
+                    prev_files[os.path.basename(v["file"])] = v["sha1"]
+        except Exception:
+            pass
         for p in self.parts:
             fn = _safe(f"{p.pn}_{p.name}_{p.mat}") + ".step"
             path = os.path.join(root, "parts", fn)
-            export_step(p.shape, path, unit=Unit.IN, timestamp=ts)
-            manifest[p.full_name] = dict(file=f"parts/{fn}", sha1=_geom_hash(p.shape))
+            h = _geom_hash(p.shape)
+            if not (os.path.exists(path) and prev_files.get(fn) == h):    # unchanged part: the file on disk is it
+                export_step(p.shape, path, unit=Unit.IN, timestamp=ts)
+                self._steps_written = getattr(self, "_steps_written", 0) + 1
+            manifest[p.full_name] = dict(file=f"parts/{fn}", sha1=h)
         for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
             if "sheet_metal" in (p.process or ""):
                 try:
@@ -510,12 +678,26 @@ class Module:
             old = json.load(open(mp)).get("parts", {})
         changed = [k for k, v in manifest.items() if old.get(k, {}).get("sha1") != v["sha1"]]
         removed = [k for k in old if k not in manifest]
-        json.dump(dict(module=self.name, parts=manifest, changed_since_last=changed, removed_since_last=removed),
+        self._write_depends(root)
+        json.dump(dict(module=self.name, lib=_lib_version(), parts=manifest, changed_since_last=changed, removed_since_last=removed),
                   open(mp, "w"), indent=1)
         self._bom(os.path.join(root, "BOM.csv"))
         mr = self.mass_report()
-        chk = self.check()
-        qual = self.quality()
+        # Export never reuses a result: every pair, part and sweep is checked from scratch (old={}). The results
+        # are recorded so the next check_changed starts from this full check.
+        self._cache = dict(old={}, new={}); self._stats = dict(parts_checked=0, parts_reused=0)
+        try:
+            chk = self.check()
+            qual = self.quality()
+        finally:
+            cache, self._cache = self._cache, None
+        self.last_check_mode = "full"
+        try:
+            cp = os.path.join(".aigineer_cache", _safe(self.name) + ".json")
+            os.makedirs(os.path.dirname(cp), exist_ok=True)
+            json.dump(dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]), open(cp, "w"))
+        except Exception:
+            pass
         json.dump(dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {})), open(os.path.join(root, "check.json"), "w"), indent=1)
         if "GD&T" in self.review:
             self.review["GD&T"] = ["no datums or tolerances yet (gdt=) on parts that locate others: "
@@ -561,8 +743,11 @@ def _report(root, mod, mr, chk, changed, removed, qual=None):
     L = [f"# {mod.name}: build report", "",
          f"- Parts: {len(mod.parts)}; mass {mr['mass_lb']} lb; CG {mr['cg']}",
          f"- Extents x {mr['bbox']['x']}, y {mr['bbox']['y']}, z {mr['bbox']['z']} (top {mr['bbox']['z'][1]})",
-         f"- Check: {'clean' if not chk else str(len(chk)) + ' problem(s)'} (rule 0.10 moving, nominal and worst case)",
+         f"- Check: {'clean' if not chk else str(len(chk)) + ' problem(s)'} (rule 0.10 moving, nominal and worst case; "
+         "full check of every pair and part, as every export does)",
          f"- Part quality: {'clean' if not qual else str(sum(len(v) for v in qual.values())) + ' problem(s) on ' + str(len(qual)) + ' part(s)'}",
+         f"- Build: {__import__('aigineer.buildcache', fromlist=['report']).report()}; STEP files written "
+         f"{getattr(mod, '_steps_written', len(mod.parts))} of {len(mod.parts)} (unchanged parts keep their file)",
          f"- Changed since last drop: {', '.join(changed) if changed else 'none'}",
          f"- Removed since last drop: {', '.join(removed) if removed else 'none'}", ""]
     for c in chk:
@@ -599,9 +784,66 @@ def _report(root, mod, mr, chk, changed, removed, qual=None):
     feas = [p for p in mod.parts if getattr(p, "fea", None) is not None]
     if feas:
         L += ["", "Stress runs on the real shape (FEA):"] + [f"- {p.pn}: {p.fea.summary()}" for p in feas]
-    for title, items in (("Tolerance stacks:", getattr(mod, "stacks", [])), ("Joints and bearings:", getattr(mod, "joints", []))):
+    for title, items in (("Tolerance stacks:", getattr(mod, "stacks", [])), ("Joints and bearings:", getattr(mod, "joints", [])),
+                         ("Gear meshes:", getattr(mod, "meshes", []))):
         if items:
             L += ["", title]
             for c in items:
                 L += [f"- {c.report().splitlines()[0]}"] + [f"  {x}" for x in c.report().splitlines()[1:]]
     open(os.path.join(root, "report.md"), "w").write("\n".join(L) + "\n")
+
+
+# ---------------- incremental checking: reuse what did not change, never what did ----------------
+def _lib_version():
+    """Hash of the library's own code: any change to a rule throws the whole cache away."""
+    h = hashlib.sha1()
+    here = os.path.dirname(os.path.abspath(__file__))
+    for fn in sorted(os.listdir(here)):
+        if fn.endswith(".py"):
+            h.update(open(os.path.join(here, fn), "rb").read())
+    return h.hexdigest()[:12]
+
+
+_PAIR_FIELDS = ("pn", "mat", "process", "group", "tol", "allow", "kit", "internal")
+
+
+def _part_key(p, fields=None):
+    """Geometry hash plus the part's own fields. fields=None: every field (quality depends on all of them)."""
+    from dataclasses import fields as _f
+    names = fields or [f.name for f in _f(p) if f.name not in ("shape", "simple", "fea")]
+    attrs = "|".join(f"{n}={getattr(p, n, None)!r}" for n in names)
+    g = _geom_hash(p.shape) + (_geom_hash(p.simple) if (fields is None and p.simple is not None) else "")
+    return hashlib.sha1((g + attrs).encode()).hexdigest()[:16]
+
+
+def _sweep_hit(mv, obst, path, step=0.05):
+    """First obstacle a set of bodies runs into along path (legs in in), checked every 'step' in as before.
+    Faster, same answer: a body that is d away from an obstacle can't reach it in less than d of travel, so the
+    steps inside that distance are skipped for that obstacle, and the overlap test runs only when they are close."""
+    from build123d import Pos, Compound
+    if not mv:
+        return None
+    allm = Compound(children=list(mv))
+    nxt = {}
+    at, trav = (0.0, 0.0, 0.0), 0.0
+    for leg in path:
+        L = math.sqrt(sum(c * c for c in leg)); n = max(1, int(math.ceil(L / step)))
+        for k in range(1, n + 1):
+            off = tuple(at[i] + leg[i] * k / n for i in range(3)); tk = trav + L * k / n
+            moved_all = None
+            for oi, o in enumerate(obst):
+                if tk < nxt.get(oi, -1.0):
+                    continue
+                if moved_all is None:
+                    moved_all = Pos(*off) * allm
+                d = moved_all.distance_to(o.shape)
+                if d > 1e-4:
+                    nxt[oi] = tk + d - 1e-6
+                    continue
+                for s in mv:
+                    ov = (Pos(*off) * s) & o.shape
+                    v = sum(x.volume for x in ov.solids()) if ov else 0.0
+                    if v > 1e-5:
+                        return (o.pn, off)
+        at = tuple(at[i] + leg[i] for i in range(3)); trav += L
+    return None

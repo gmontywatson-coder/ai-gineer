@@ -14,3 +14,5 @@ from .stackup import Dim, stack   # noqa
 from .joints import bolt_joint, bearing_life, thread   # noqa
 from .drawing import drawing, drawing_issues   # noqa
 from .stress import fea, on_plane, near, cylinder   # noqa
+from .gearcheck import mesh   # noqa
+from .buildcache import track, part_cache, safe_fillet, depends_on   # noqa

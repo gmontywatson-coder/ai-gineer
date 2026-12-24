@@ -64,6 +64,22 @@ find out which before you act on either.
 - A life far above the need says a smaller, lighter bearing may do, unless the shaft size, stiffness or a static
   shock load sets it. Say which.
 
+## How the clearance check spends its time
+- Boxes first (exact: boxes apart means parts apart), then a mesh lower bound (`rough.py`: nearest mesh vertices
+  minus how far any surface point can be from a vertex; it is never above the true distance), and the exact
+  distance only for pairs the bound cannot clear. Every reported number comes from the exact distance.
+- While iterating, `check_changed()` reuses each pair, part and sweep whose inputs are unchanged. Export ignores
+  every cache and measures everything.
+
+## Gear meshes from the layout (`gearcheck.mesh`, `m.mesh(c)`)
+- Declare each mesh as soon as the two axes exist: tooth counts, pitch, the two axis points, the faces (or their axial
+  ranges) and the torque from SPEC LOADS. It checks center distance against the mesh mode, face overlap, tooth bending
+  (Lewis) and surface contact (Hertz on the pitch line).
+- Contact is the one that gets missed: a tooth that won't break can still pit. When contact fails, doubt the load
+  case first (is it stall, or the current limit the controller really allows?), then the pitch and face, then the
+  ratio split, and only then reach for a harder treatment. Allowable contact stresses are typical values (est).
+- `m.package_check()` runs every declared mesh on plain disks; the full gate runs them again.
+
 ## Bent sheet: does the blank exist? (`sheetflat.py`, runs in the gate for `sheet_metal`)
 A bent part is made backwards: a flat blank is cut, then bent one line at a time. A 3D model can look finished and
 still have no blank: two flanges off neighboring edges of an inside corner fold into the same spot of the flat sheet,

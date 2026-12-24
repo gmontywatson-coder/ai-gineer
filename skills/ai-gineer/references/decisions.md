@@ -65,9 +65,18 @@ Only polish what survived steps 1 and 2. Optimizing something that should not ex
 
 ### 4. Accelerate cycle time
 Speed up iteration only after the design and the workflow make sense.
-- In the build: sections in parallel once the package is settled, thin-slab tests before slow gear booleans, the
-  quick check before the full worst-case check, a cached vendor STEP instead of a reload. Not before steps 1 to 3:
-  a fast loop on a wrong package just makes wrong parts sooner.
+- In the build: sections in parallel once the package is settled, thin-slab tests before slow gear booleans, part
+  functions under `@part_cache` (an unchanged part loads instead of rebuilding; DEPENDS.md shows what each SPEC
+  number drives) with the plain stage cached apart from its detail, so a late fillet change redoes only the detail. Not before steps 1 to 3: a fast loop on a wrong package just makes wrong
+  parts sooner.
+- Find the expensive surprises first. The checks that can kill an arrangement (service and motion sweeps, clearance
+  between moving groups, open space, frame interfaces, gear meshes: center distance, face, bending and contact,
+  mass) run at the package stage on plain envelopes with `m.package_check()`, before any detail is drawn. A late
+  find in a detailed part costs the detail too. Envelopes must be at least as big as the real parts will be, or
+  the check passes things the detail will break.
+- While iterating, recheck only what changed: `m.check_changed()` reuses each pair, part and sweep result whose
+  inputs are unchanged and measures everything a changed part can reach. It is the same check, not a lighter one.
+  The full check still runs from scratch at every export, so nothing is dropped on the strength of a cache.
 - In the product: fewer setups, fewer tool changes, one fastener size, parts that drop in one direction. Only for
   parts that survived; a faster way to make a part you should have deleted is waste.
 

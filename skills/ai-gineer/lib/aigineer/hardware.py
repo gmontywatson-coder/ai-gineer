@@ -80,6 +80,8 @@ def vendor_step(path, x=0.0, y=0.0, z=0.0, rx=0.0, ry=0.0, rz=0.0, file_unit="mm
     build123d reads STEP in mm; file_unit says what the file's own numbers mean: 'mm' (most vendors) is
     scaled to inches. Put the file in <module>/vendor/ and pass src=f"vendor STEP {name}" on the Part."""
     from build123d import import_step, Pos, Rot, scale, Compound
+    from .buildcache import note_file
+    note_file(path)                                    # a cached part that loads this STEP reruns if the file changes
     s = import_step(path)
     if file_unit == "mm":
         s = scale(s, 1 / 25.4)
