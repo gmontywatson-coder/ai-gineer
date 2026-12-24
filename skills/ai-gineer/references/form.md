@@ -30,6 +30,18 @@ these is true:
 Draw the radius in the profile (an arc in the sketch, a revolve, a sweep, a loft). `fillet()` on the wreckage of
 a boolean is the fallback, and it is circular, which is enough when it is tangent and from the family. Do not
 stop at the intersection and call it a part.
+The tools, in the order to reach for them (`shapes.py`):
+- `rounded_prism(pts, r, z0, z1)` / `rounded_face(pts, r, plane)`: corners rounded in the sketch, a radius per
+  corner, shrunk to fit and logged when a side is too short. Every edge it rounds is one the kernel never has to
+  fillet. Revolves and sweeps take the same rounded faces.
+- `swoop(path, w, h, taper=...)` with `arc_path(...)`: a member that flows around a keep-out is a rounded section
+  swept along a smooth path, not a box cut and filleted. Put the path at keep-out radius + clearance + half the
+  section, taper it toward where the bending is lowest, and let the clearance check confirm it.
+- `finish(plain, inside=, outside=, keep=, cuts=)`: the fillet planner for what the sketch could not reach. Inside
+  corners first, then outside, bigger radii before smaller, seats and datums kept exact, exact cuts last.
+- `Part(..., smooth=True)` (or "g2" for a curvature-continuous form): the gate looks for creases (faces that meet
+  almost, but not quite, tangent) and the export draws `<pn>_stripes.png`. Read the stripes: they should run
+  smooth across every blend.
 Order the detail so the blends are easy: plain body, then its blends, then the bores, pockets and holes that have
 to stay exact. A blend that must run into a bore is the one the kernel breaks. Use `safe_fillet(body, edges, r,
 tag=pn)`: it tries the edges together, then chain by chain, then edge by edge, stepping the radius down to half,

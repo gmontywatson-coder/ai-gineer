@@ -101,6 +101,9 @@ as the way to hit a want gets built while the want never gets written down.
   a change to one SPEC number rebuilds only the parts that read it, a late fillet change redoes only the detail,
   and the export writes DEPENDS.md (each SPEC entry and the parts it drives) and rewrites only changed STEPs.
   A part function reads only the SPEC, its arguments and the library, or the cache cannot see what it depends on.
+- Radii go in the sketch first (`rounded_prism`, `rounded_face`), flowing members are swept (`swoop`), and
+  `finish` blends what is left before the exact cuts. Mark parts meant to flow `smooth=True` and read their
+  stripe PNG (`references/form.md`).
 - Follow the stages in `references/decisions.md`. Package first, and do not detail it until it is settled.
   Mechanism and structure stay plain solids until you have done the reconsider step in writing: every
   limit you added and the user did not lock, with its owner and its source (`references/investigate.md`),

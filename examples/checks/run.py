@@ -176,3 +176,26 @@ for run in ("first build", "nothing changed"):
     print(f"  {run}: {time.time() - t:.2f} s, {buildcache.STATS['built'] - b0} built, "
           f"{buildcache.STATS['hits'] - h0} loaded from cache")
 print("  what PLATE.w drives:", depends_on("PLATE.w"), "| fillet notes:", buildcache.FILLET_LOG.get("BR-1"))
+
+print("\n=== 9. Smooth shapes: rounded sketch, a swoop around a keep-out, the fillet planner, the smoothness check")
+import os
+from build123d import Rot, Solid
+from aigineer import rounded_prism, swoop, arc_path, finish, smoothness, zebra_png, Module, Part, cyl
+keep_r, clr, w, h = 1.5, 0.10, 0.50, 0.30                       # keep-out radius, rule, section
+path = arc_path((0, 2.0), keep_r + clr + w / 2, -20, 200, z=0.0, axis="y", n=11)   # in the x-z plane, around y
+arm = swoop(path, w, h, up=(0, 1, 0), taper=(0.40, 0.26))       # thicker where the bending is, at the root
+tab_pts = [(-0.3, -0.6), (0.3, -0.6), (0.3, 0.6), (-0.3, 0.6)]
+tabs = []
+for x0, _, z0 in (path[0], path[-1]):                           # two mounting tabs below the ends, outside the keep-out
+    xc = x0 + (0.1 if x0 > 0 else -0.1)
+    tabs.append((xc, z0 - 0.6))
+    arm = arm + Pos(xc, 0, z0 - 0.6) * Rot(90, 0, 0) * rounded_prism(tab_pts, [0.25, 0.25, 0.1, 0.1], -0.15, 0.15)
+arm = finish(arm, inside=0.12, outside=0.03, cuts=[Pos(x, 0, z - 0.25) * Rot(90, 0, 0) * cyl(0, 0, 0.1, -0.3, 0.3)
+                                                    for x, z in tabs], tag="ARM-1")   # bolt holes cut last, exact
+keep = Pos(0, 1.0, 2.0) * Rot(90, 0, 0) * Solid.make_cylinder(keep_r, 2.0)
+print(f"  arm valid {arm.is_valid}, {arm.volume:.3f} in^3, clears the keep-out by {arm.distance_to(keep):.3f} (rule {clr})")
+notes = smoothness(arm)
+print("  creases:", notes[:3] or "none")
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+os.makedirs(out, exist_ok=True)
+print("  stripes:", zebra_png([arm], os.path.join(out, "arm_stripes.png")))

@@ -39,6 +39,8 @@ class Part:
     load: str = ""               # bearing bores: "outer_rotating" (part turns on a fixed stud: press the bore) or
                                  # "inner_rotating" (shaft turns: press the shaft, slip the bore)
     build: tuple = ()            # printed parts: build direction (unit vector); default = least support area
+    smooth: object = False       # a part whose form is meant to flow (swoops, cast or molded skins): True checks it for
+                                 # creases, "g2" also for curvature jumps; export draws its reflection-stripe PNG
     volume: int = 0              # units a year in production (process pick); 0 = robot quantity only              # chosen process per shop: "industry: inj_mold PA66 | frc: sls_pa12 PA12"
                                  # (references/process-select.md); a made part without one is listed for review
 
@@ -114,6 +116,14 @@ class Module:
             probs += drawing_issues(p, getattr(self, "stacks", []))
             from .buildcache import FILLET_LOG
             probs += [REVIEW + "fillet: " + n for n in FILLET_LOG.get(p.pn, [])]
+            if getattr(p, "smooth", False):
+                from .shapes import smoothness
+                sk = "smooth|" + _part_key(p) + str(p.smooth)
+                sm = cache["old"].get(sk) if cache is not None and sk in cache["old"] else smoothness(p.shape, g2=p.smooth == "g2")
+                if cache is not None:
+                    cache["new"][sk] = sm
+                probs += [REVIEW + "form: " + n for n in sm[:6]] + (
+                    [REVIEW + f"form: {len(sm) - 6} more like these"] if len(sm) > 6 else [])
             if p.sf is not None and p.fea is None and (p.role or "").lower() == "structure":
                 from .stress import available
                 if available():
@@ -711,6 +721,11 @@ class Module:
                 from .render import render
                 render(self, os.path.join(root, f"{self.name}_iso.png"))
                 render(self, os.path.join(root, f"{self.name}_top.png"), view="top")
+                from .shapes import zebra_png
+                for p in self.parts:
+                    if getattr(p, "smooth", False):
+                        zebra_png([p.shape], os.path.join(root, f"{_safe(p.pn)}_stripes.png"),
+                                  title=f"{p.pn} {p.name}: smooth stripes mean a smooth surface")
             except Exception as e:  # previews are a convenience
                 print("preview skipped:", e)
         self.last_quality = qual
