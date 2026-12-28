@@ -74,6 +74,13 @@ Speed up iteration only after the design and the workflow make sense.
   mass) run at the package stage on plain envelopes with `m.package_check()`, before any detail is drawn. A late
   find in a detailed part costs the detail too. Envelopes must be at least as big as the real parts will be, or
   the check passes things the detail will break.
+- Draw fine detail last, and only once. Teeth, threads, knurls, tread, lettering and the blends of a casting cost
+  little to model but a lot to check: every clearance pair, quality probe and export touches each of their faces.
+  Give such a part its plain body as its shape and the detail as `Part(detail=...)`. It stands plain while the
+  design moves, and `m.export()` draws every detail before its full check, so the finished part still has to pass
+  as what it is. Draw one early with `m.realize([pn])` only when a decision turns on it (a fit of mating teeth, a
+  stress run, a close look). The plain body must be at least as big as the finished part where anything could
+  meet it: a gear's blank is its tip disk, a thread's is its major diameter.
 - While iterating, recheck only what changed: `m.check_changed()` reuses each pair, part and sweep result whose
   inputs are unchanged and measures everything a changed part can reach. It is the same check, not a lighter one.
   The full check still runs from scratch at every export, so nothing is dropped on the strength of a cache.

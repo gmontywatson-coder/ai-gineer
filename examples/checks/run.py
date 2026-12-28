@@ -218,3 +218,19 @@ print("  moved:", apply_package(pk2, vals))
 for k, v in pk2.package_check().items():
     for x in v:
         print(f"  {k}: {x}")
+
+print("\n=== 11. Fine detail drawn only when it is needed")
+import time as _time
+from aigineer import spur_gear, gear_dims
+gm = Module("detail later")
+for pn, N, x in (("DG-1", 60, 0.0), ("DG-2", 24, 2.1)):
+    ro = gear_dims(N, 20)["ro"]
+    blank = cyl(x, 0, ro, 0, 0.375) - cyl(x, 0, 0.25, -0.1, 0.5)               # the plain body: the tip disk
+    gm.add(Part(pn, f"Gear {N}T 20DP", "FE", "machine", blank, group=pn, drive="1/2 bore keyed",
+                allow=("DG-2",) if pn == "DG-1" else (),                    # a mesh: judged by the mesh check
+                detail=lambda plain, N=N, x=x: spur_gear(x, 0, N, 20, 0, 0.375) - cyl(x, 0, 0.25, -0.1, 0.5)))
+gm.add(Part("DG-3", "Side plate", "AL", "router", box(-1.8, 3.4, -1.8, 1.8, 0.5, 0.625), group="frame"))
+t = _time.time(); chk, q, st = gm.check_changed(os.path.join(out, "detail_cache.json"))
+print(f"  iterating: {_time.time() - t:.2f} s, {len(chk)} clearance problems, teeth not drawn on {st['detail_pending']}")
+t = _time.time(); gm.realize(); chk2 = gm.check(); q2 = gm.quality()
+print(f"  with every tooth drawn (what the export does): {_time.time() - t:.2f} s, {len(chk2)} clearance problems")

@@ -39,6 +39,9 @@ class Part:
     load: str = ""               # bearing bores: "outer_rotating" (part turns on a fixed stud: press the bore) or
                                  # "inner_rotating" (shaft turns: press the shaft, slip the bore)
     build: tuple = ()            # printed parts: build direction (unit vector); default = least support area
+    detail: object = None        # fine detail drawn only when it is needed: a function that takes the plain shape (or
+                                 # nothing) and returns the finished one (gear teeth, threads, knurl, tread, cast blends).
+                                 # While iterating the part stands as its plain shape; the export always draws it.
     smooth: object = False       # a part whose form is meant to flow (swoops, cast or molded skins): True checks it for
                                  # creases, "g2" also for curvature jumps; export draws its reflection-stripe PNG
     volume: int = 0              # units a year in production (process pick); 0 = robot quantity only              # chosen process per shop: "industry: inj_mold PA66 | frc: sls_pa12 PA12"
@@ -75,6 +78,8 @@ class Module:
             part.shape = sols[0]
         from .buildcache import SHAPE_SRC
         part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md
+        if part.detail is not None:
+            part._plain, part._detailed = part.shape, False
         part.shape.label = part.full_name
         if any(p.pn == part.pn for p in self.parts):
             raise ValueError(f"duplicate part number {part.pn}")
@@ -116,6 +121,8 @@ class Module:
             probs += drawing_issues(p, getattr(self, "stacks", []))
             from .buildcache import FILLET_LOG
             probs += [REVIEW + "fillet: " + n for n in FILLET_LOG.get(p.pn, [])]
+            if p.detail is not None and not getattr(p, "_detailed", False):
+                probs += [REVIEW + "fine detail not drawn yet (checked as its plain shape); the export draws and checks it"]
             if getattr(p, "smooth", False):
                 from .shapes import smoothness
                 sk = "smooth|" + _part_key(p) + str(p.smooth)
@@ -188,7 +195,12 @@ class Module:
         cap = getattr(self, "mass_cap", None)
         if cap and cap[0]:
             mr = self.mass_report()
-            if mr["mass_lb"] > float(cap[0]) * 1.02:
+            pend = self.detail_pending()
+            if mr["mass_lb"] > float(cap[0]) * 1.02 and pend:
+                self.review.setdefault("MASS", []).append(
+                    f"{REVIEW}mass {mr['mass_lb']} lb with {len(pend)} part(s) still plain is over the budget {cap[0]} lb "
+                    f"({cap[1]}); plain bodies are the heavy side, and the export weighs the drawn parts against it")
+            elif mr["mass_lb"] > float(cap[0]) * 1.02:
                 out.setdefault("MASS", []).append(
                     f"mass {mr['mass_lb']} lb is over the budget {cap[0]} lb ({cap[1]}). "
                     "Delete what traces to no requirement before thinning a real load path")
@@ -369,6 +381,11 @@ class Module:
                 return not (bo.min.X > shi[0] or bo.max.X < slo[0] or bo.min.Y > shi[1] or bo.max.Y < slo[1]
                             or bo.min.Z > shi[2] or bo.max.Z < slo[2])
             near = [o for o in obst if _in_sweep(o)]
+            pend = set(self.detail_pending())
+            # a plain body can't show how its teeth (or threads) slide through a mate it is allowed to touch: while either
+            # side's detail is pending that pair waits for the export, where the drawn detail is swept for real
+            near = [o for o in near if not any((o.pn in mp.allow or mp.pn in o.allow) and (o.pn in pend or mp.pn in pend)
+                                               for mp in mvp)]
             rk = None
             if cache is not None:
                 rk = "removal|" + hashlib.sha1((name + repr(path) + repr(sorted(remove)) + "|".join(
@@ -547,16 +564,48 @@ class Module:
             L += ["", "Built outside the part cache (rebuilt every run, dependencies not recorded): " + ", ".join(untracked)]
         open(os.path.join(root, "DEPENDS.md"), "w").write("\n".join(L) + "\n")
 
+    # ---------------- fine detail, drawn when it is needed ----------------
+    def detail_pending(self):
+        return [p.pn for p in self.parts if p.detail is not None and not getattr(p, "_detailed", False)]
+
+    def realize(self, only=None):
+        """Draw the fine detail of every part that has some still pending (or of the part numbers in only). The
+        export does this for all parts before its full check; call it yourself before a check that needs the real
+        form of a part, such as a close-up look, a stress run or a fit of mating teeth. Returns the part numbers drawn."""
+        import inspect, time as _t
+        done = []
+        for p in self.parts:
+            if p.detail is None or getattr(p, "_detailed", False) or (only and p.pn not in only):
+                continue
+            t0 = _t.time()
+            try:
+                takes = len(inspect.signature(p.detail).parameters)
+            except (TypeError, ValueError):
+                takes = 1
+            s = p.detail(p._plain) if takes else p.detail()
+            sols = s.solids()
+            if len(sols) != 1 or not sols[0].is_valid:
+                raise ValueError(f"{p.pn} {p.name}: its detail must give one valid solid (got {len(sols)})")
+            p.shape = sols[0]
+            p.shape.label = p.full_name
+            p._detailed = True
+            self._detail_seconds = getattr(self, "_detail_seconds", 0.0) + (_t.time() - t0)
+            done.append(p.pn)
+        return done
+
     # ---------------- while iterating: recheck only what changed ----------------
-    def check_changed(self, cache_path=None, rule=CLEARANCE_MOVING):
+    def check_changed(self, cache_path=None, rule=CLEARANCE_MOVING, detail=False):
         """The same clearance, quality and service checks as export, but reusing every result whose inputs did not
         change since the last run (the cache holds each pair, part and service sweep with a fingerprint of its
         inputs). A pair is measured again when either part changed; a part's quality when anything about it changed;
         a sweep when a moving part or anything inside its swept box changed. So a changed part is checked against
         every neighbour it can reach, and nothing unchanged is measured twice. A change to the library's own rules
         throws the whole cache away. Returns (problems, quality, stats). This is a working check: export() always
-        runs the full check from scratch, whatever this said."""
+        runs the full check from scratch, whatever this said. Parts with fine detail pending are checked as their
+        plain shapes unless detail=True; the report says which, and the export draws and checks them all."""
         import time as _t
+        if detail:
+            self.realize()
         path = cache_path or os.path.join(".aigineer_cache", _safe(self.name) + ".json")
         old = {}
         if os.path.exists(path):
@@ -579,9 +628,13 @@ class Module:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         json.dump(dict(lib=_lib_version(), rule=rule, entries=cache["new"]), open(path, "w"))
         self.last_check_mode = stats["mode"]
+        pend = self.detail_pending()
+        stats["detail_pending"] = pend
         print(f"check ({stats['mode']}): {stats.get('pairs_measured', 0)} pairs measured, "
               f"{stats.get('pairs_reused', 0)} reused; {stats['parts_checked']} parts checked, "
-              f"{stats['parts_reused']} reused; {stats['seconds']} s. The full check runs at export.", flush=True)
+              f"{stats['parts_reused']} reused; {stats['seconds']} s."
+              + (f" {len(pend)} part(s) checked plain, fine detail not drawn yet: {', '.join(pend)}." if pend else "")
+              + " The full check runs at export, with all detail drawn.", flush=True)
         return chk, qual, stats
 
     # ---------------- at the package stage: the hard checks on plain shapes ----------------
@@ -641,6 +694,7 @@ class Module:
         root = os.path.join(out_dir, self.name)
         if not self.parts:
             raise ValueError(f"{self.name}: no parts to export")
+        self.realize()                            # every export carries the real detail, and its full check sees it
         os.makedirs(os.path.join(root, "parts"), exist_ok=True)
         ts = "2000-01-01T00:00:00"
         manifest = {}
@@ -832,8 +886,10 @@ _PAIR_FIELDS = ("pn", "mat", "process", "group", "tol", "allow", "kit", "interna
 def _part_key(p, fields=None):
     """Geometry hash plus the part's own fields. fields=None: every field (quality depends on all of them)."""
     from dataclasses import fields as _f
-    names = fields or [f.name for f in _f(p) if f.name not in ("shape", "simple", "fea")]
+    names = fields or [f.name for f in _f(p) if f.name not in ("shape", "simple", "fea", "detail")]
     attrs = "|".join(f"{n}={getattr(p, n, None)!r}" for n in names)
+    if fields is None and p.detail is not None:              # drawn or not changes what quality sees
+        attrs += f"|detailed={getattr(p, '_detailed', False)}"
     g = _geom_hash(p.shape) + (_geom_hash(p.simple) if (fields is None and p.simple is not None) else "")
     return hashlib.sha1((g + attrs).encode()).hexdigest()[:16]
 
