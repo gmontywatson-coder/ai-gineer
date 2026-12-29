@@ -741,7 +741,9 @@ class Module:
         try:
             for p in self.parts:
                 if p.simple is not None:
-                    p.shape = p.simple.solids()[0] if p.simple.solids() else p.simple
+                    if not p.simple.solids():
+                        raise ValueError(f"{p.pn}: empty simple shape")
+                    p.shape = p.simple
             for c in self.check(rule, mode="full"):
                 out.setdefault("CLEARANCE", []).append(
                     f"{c['a']} vs {c['b']}: {c['kind']}" + (f" {c.get('nominal')} (need {c.get('need')})"
@@ -837,10 +839,16 @@ class Module:
                     os.makedirs(os.path.join(root, "flat"), exist_ok=True)
                     base = os.path.join(root, "flat", _safe(f"{p.pn}_{p.name}"))
                     fl = flat_dxf(p, base + ".dxf")
-                    if fl.ok:
-                        flat_png(p, base + ".png")
-                except Exception:
-                    pass
+                    if not fl.ok or fl.blank is None:
+                        raise ValueError(fl.reason or "no flat blank")
+                    image = flat_png(p, base + ".png")
+                    if not image.ok:
+                        raise ValueError(image.reason or "no flat preview")
+                    for suffix in (".dxf", ".png"):
+                        if os.path.getsize(base + suffix) == 0:
+                            raise ValueError("empty " + suffix)
+                except Exception as exc:
+                    raise release.ReleaseError(f"{p.pn}: flat output incomplete: {exc}") from exc
         try:                                      # the material's color travels with each body (viewers, Onshape)
             from build123d import Color
             from .render import COLORS
@@ -855,12 +863,20 @@ class Module:
         if simple:
             ch = []
             for p in self.parts:
-                s = _copy_of((p.simple or p.shape).solids()[0])
+                target = p.simple if p.simple is not None else p.shape
+                if not target.solids():
+                    raise release.ReleaseError(f"{p.pn}: empty simple shape")
+                s = _copy_of(target)
                 s.label = p.full_name + " (simple)"
                 ch.append(s)
             sc = Compound(children=ch); sc.label = self.name + " simple"
             with perf.timed("write simple STEP"):
-                export_step(sc, os.path.join(root, f"{self.name}_simple.step"), unit=Unit.IN, timestamp=ts)
+                path = os.path.join(root, f"{self.name}_simple.step")
+                export_step(sc, path, unit=Unit.IN, timestamp=ts)
+                expected = [p.simple if p.simple is not None else p.shape for p in self.parts]
+                error = release.read_back(path, expected)
+                if error:
+                    raise release.ReleaseError(f"simple STEP: {error}")
         changed = [k for k, v in manifest.items() if old.get(k, {}).get("sha1") != v["sha1"]]
         removed = [k for k in old if k not in manifest]
         self._write_depends(root)
@@ -895,7 +911,10 @@ class Module:
             _put_json(cp, dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]))
         except Exception:
             pass
-        _put_json(os.path.join(root, "check.json"), dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {})))
+        result = dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {}))
+        if os.getenv("AIGINEER_RESULT_ID"):
+            result["job_id"] = os.environ["AIGINEER_RESULT_ID"]
+        _put_json(os.path.join(root, "check.json"), result)
         if "GD&T" in self.review:
             self.review["GD&T"] = ["no datums or tolerances yet (gdt=) on parts that locate others: "
                                    + ", ".join(self.review["GD&T"]) if isinstance(self.review["GD&T"][0], str)

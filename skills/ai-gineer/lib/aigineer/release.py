@@ -181,4 +181,21 @@ def read_back(path, shapes, scale=1 / 25.4):
         w, g = sum(getattr(x, what) for x in want), sum(getattr(x, what) for x in got) * scale ** p
         if abs(w - g) > SIZE * abs(w):
             return f"has {what} {g:.6f}, not {w:.6f}"
+    # Vertices and totals do not locate a curved edge. Match one-to-one even if
+    # the reader reverses body order. This is a screen, not shape equality.
+    from scipy.optimize import linear_sum_assignment
+    def signature(body, scale):
+        from build123d import CenterOf
+        box = body.bounding_box(optimal=True)
+        pts = (box.min, box.max, body.center(CenterOf.MASS))
+        return [scale * v for q in pts for v in (q.X, q.Y, q.Z)]
+    x = np.array([signature(z, 1.) for z in want])
+    y = np.array([signature(z, scale) for z in got])
+    if not np.isfinite(x).all() or not np.isfinite(y).all():
+        return "non-finite body comparison"
+    tol = np.maximum(VERTEX, SIZE * np.linalg.norm(x[:,3:6] - x[:,:3], axis=1))
+    good = (np.abs(x[:,None,:] - y[None,:,:]).max(axis=2) <= tol[:,None])
+    src, dst = linear_sum_assignment((~good).astype(int))
+    if not good[src,dst].all():
+        return "body extents or mass center differ after STEP round trip"
     return ""
