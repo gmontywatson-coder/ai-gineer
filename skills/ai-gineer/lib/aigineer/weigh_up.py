@@ -45,7 +45,7 @@ def gate(w, gates, have):
 
 def better_all_round(a, b, sense):
     d = [(a.figures[k] - b.figures[k]) * (1 if s == "low" else -1) for k, s in sense.items()]
-    return all(x <= 1e-12 for x in d) and any(x < -1e-12 for x in d)
+    return all(x <= 0 for x in d) and any(x < 0 for x in d)
 
 
 def pick(ways, gates, wants, have, sense=None, worth=None):
@@ -69,7 +69,11 @@ def pick(ways, gates, wants, have, sense=None, worth=None):
             b = next((b for b in left if b is not a and better_all_round(b, a, sense)), None)
             if b:
                 beaten[a.id] = b.id
-    rk = sorted(((wants(w), w) for w in left), key=lambda q: (-q[0], q[1].id))
+    # Only use sense when it covers the complete objective set.
+    frontier = [(wants(w), w) for w in left if w.id not in beaten]
+    if any(not _num(score) for score, w in frontier):
+        raise ValueError("missing or nonfinite score")
+    rk = sorted(frontier, key=lambda q: (-q[0], q[1].id))
     return dict(chosen=rk[0][1].id if rk else None, ranked=[(w.id, round(p, 4)) for p, w in rk], out=out, asked=asked, beaten=beaten,
                 lead=round(rk[0][0] - rk[1][0], 4) if len(rk) > 1 else None)
 
