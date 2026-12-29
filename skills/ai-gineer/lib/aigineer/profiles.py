@@ -13,16 +13,16 @@ from .standards import PROCESS
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profile_data")
 ACTIVE = {}          # name -> the whole profile, as read
-_SHELF = {}
+_on_shelf = {}       # what shelf() has read: not a rule, so not in capitals (settings.py takes every capital name for one)
 
 
 def shelf():
     """Every profile that comes with the library: {name: profile}"""
-    if not _SHELF:
+    if not _on_shelf:
         for fn in sorted(os.listdir(HERE)):
             if fn.endswith(".json"):
-                _SHELF[fn[:-5]] = _read(os.path.join(HERE, fn))
-    return _SHELF
+                _on_shelf[fn[:-5]] = _read(os.path.join(HERE, fn))
+    return _on_shelf
 
 
 def _read(path):

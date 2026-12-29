@@ -128,6 +128,9 @@ class Case(unittest.TestCase):
         A.use_profile("grid_tube"); a = settings.key(False); profiles.ACTIVE["grid_tube"]["rates"]["cut"]["laser"][0] += 1
         self.assertNotEqual(a, settings.key(False)); self.assertIn("grid_tube rev 1", profiles.stamp())
 
+    def test_looking_at_the_shelf_changes_no_key(self):
+        a = settings.key(True); profiles.shelf(); A.use_profile("grid_tube"); A.use_profile(); self.assertEqual(a, settings.key(True))
+
     def test_unknown_process_is_said(self):
         p = A.Part("X-1", "Lump", "AL", "sonic_forming", solid(A.box(0, 1, 0, 1, 0, 1)), grade=AL, role="structure", route="x", note="governor: fit")
         self.assertTrue([x for x in A.part_issues(p) if "no rules for 'sonic_forming'" in x])
