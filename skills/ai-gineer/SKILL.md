@@ -102,7 +102,8 @@ as the way to hit a want gets built while the want never gets written down.
   body and its detail as two functions (`plate(plate_plain())`). An unchanged part then loads in milliseconds,
   a change to one SPEC number rebuilds only the parts that read it, a late fillet change redoes only the detail,
   and the export writes DEPENDS.md (each SPEC entry and the parts it drives) and rewrites only changed STEPs.
-  A part function reads only the SPEC, its arguments and the library, or the cache cannot see what it depends on.
+  A part function reads the SPEC, its arguments, the library and project code; notes it writes for the report go in a
+  declared log (`build_log`), or the cache cannot tell them from an input (`references/running.md`).
 - Fine detail (teeth, threads, knurl, tread, cast blends) goes in `Part(detail=...)` on a plain body as big as
   the finished part, so iteration checks stay fast; the export draws it all and checks the finished part.
 - Radii go in the sketch first (`rounded_prism`, `rounded_face`), flowing members are swept (`swoop`), and
@@ -202,12 +203,14 @@ as the way to hit a want gets built while the want never gets written down.
 ## 5. Check, LOOK, and do a second pass before you report
 - Before the finish look, write the stage-4 list: constraints you imposed, the ones you deleted, and
   any you kept, with whose requirement. A part finished on a constraint you invented is not done.
+- Long jobs run once in the background and report once (`python3 -m aigineer.job`): never poll or sleep on one. Focused SPEC
+  views, checks against published neighbours, and what an INCOMPLETE run means are in `references/running.md`.
 - Between edits, `m.check_changed()` reruns the same checks on what changed and everything it can reach, and reuses
-  the rest. Use it to iterate; it is not the final word.
+  the rest. It looks for near faces with a mesh. Use it to iterate; it is advice, not the final word.
 - After an export, the full STEP can open in Claude's 3D Builds as a viewer the person can click, section and
   explode (`references/3d-builds.md`). Their comments come back as feedback; the build stays the source.
 - Run `m.export(out_dir, simple=True)`: it always runs the full check from scratch, and writes per-part STEP, the full and simple assembly STEP,
-  BOM.csv, check.json, report.md, manifest.json (what changed since the last drop) and iso/top PNGs.
+  BOM.csv, check.json, report.md, manifest.json (what changed since the last drop, and every file's SHA-256) and iso/top PNGs.
 - Read the PNGs (and `render(m, path, only=[pn], elev=..)` close-ups of the part you just made) and
   compare them with what you meant. This catches silent failures numbers miss (a cut that went the
   wrong way, a missing window, a part floating). Also reject a filled envelope, a barrier built as

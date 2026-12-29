@@ -15,6 +15,6 @@ from .joints import bolt_joint, bearing_life, thread   # noqa
 from .drawing import drawing, drawing_issues   # noqa
 from .stress import fea, on_plane, near, cylinder   # noqa
 from .gearcheck import mesh   # noqa
-from .buildcache import track, part_cache, safe_fillet, depends_on   # noqa
+from .buildcache import track, part_cache, safe_fillet, depends_on, build_log   # noqa
 from .shapes import rounded_outline, rounded_face, rounded_prism, rounded_rect_pts, swoop, arc_path, finish, edge_kind, smoothness, zebra_png   # noqa
 from .builds3d import viewer_asm, package_partdown, read_package, apply_package, write_frozen   # noqa

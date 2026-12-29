@@ -1,7 +1,9 @@
 """Part registry: names, materials, BOM, mass/CG, clearance check, STEP export, previews."""
-import csv, hashlib, json, math, os, re
+import csv, hashlib, json, math, os, re, shutil, time
 from dataclasses import dataclass, field
 from build123d import Compound, export_step, Unit, CenterOf
+from contextlib import contextmanager
+from . import bounds as _bounds, fingerprint as _fp
 from .standards import MATERIALS, PROCESS, CLEARANCE_MOVING
 
 
@@ -104,19 +106,14 @@ class Module:
         ok = getattr(self, "quality_ok", {})
         out = {}
         self.review = {}                 # flags that need the user's decision but do not fail the part
+        todo = self._part_units()
+        got = self._solve(todo)
+        quality = {self.parts[u["i"]].pn: got[u["key"]] for u in todo if u["kind"] == "part"}
+        smooth = {self.parts[u["i"]].pn: got[u["key"]] for u in todo if u["kind"] == "smooth"}
         for p in self.parts:
             if p.internal or p.pn in ok:
                 continue
-            cache = getattr(self, "_cache", None)
-            if cache is not None:
-                qk = "part|" + _part_key(p)
-                if qk in cache["old"]:
-                    probs = list(cache["old"][qk]); self._stats["parts_reused"] = self._stats.get("parts_reused", 0) + 1
-                else:
-                    probs = part_issues(p); self._stats["parts_checked"] = self._stats.get("parts_checked", 0) + 1
-                cache["new"][qk] = list(probs)
-            else:
-                probs = part_issues(p)
+            probs = list(quality[p.pn])
             from .drawing import drawing_issues
             probs += drawing_issues(p, getattr(self, "stacks", []))
             from .buildcache import FILLET_LOG
@@ -124,11 +121,7 @@ class Module:
             if p.detail is not None and not getattr(p, "_detailed", False):
                 probs += [REVIEW + "fine detail not drawn yet (checked as its plain shape); the export draws and checks it"]
             if getattr(p, "smooth", False):
-                from .shapes import smoothness
-                sk = "smooth|" + _part_key(p) + str(p.smooth)
-                sm = cache["old"].get(sk) if cache is not None and sk in cache["old"] else smoothness(p.shape, g2=p.smooth == "g2")
-                if cache is not None:
-                    cache["new"][sk] = sm
+                sm = smooth[p.pn]
                 probs += [REVIEW + "form: " + n for n in sm[:6]] + (
                     [REVIEW + f"form: {len(sm) - 6} more like these"] if len(sm) > 6 else [])
             if p.sf is not None and p.fea is None and (p.role or "").lower() == "structure":
@@ -360,44 +353,15 @@ class Module:
 
     def _system_checks(self):
         from build123d import Pos, Box, Cylinder, Axis, Vector
+        from .checkrun import own
         out = {}
-        cache = getattr(self, "_cache", None)
-        for name, moving, path, remove, why in getattr(self, "removals", []):
-            mvp = [self.get(pn) for pn in moving if any(p.pn == pn for p in self.parts)]
-            mv = [p.shape for p in mvp]
-            obst = self._others(set(moving) | set(remove))
-            # the swept box: everything the moving parts pass through. An obstacle outside it can't be hit.
-            lo = [min(s.bounding_box().min.X for s in mv), min(s.bounding_box().min.Y for s in mv),
-                  min(s.bounding_box().min.Z for s in mv)] if mv else [0, 0, 0]
-            hi = [max(s.bounding_box().max.X for s in mv), max(s.bounding_box().max.Y for s in mv),
-                  max(s.bounding_box().max.Z for s in mv)] if mv else [0, 0, 0]
-            at = [0.0, 0.0, 0.0]
-            slo, shi = list(lo), list(hi)
-            for leg in path:
-                at = [at[i] + leg[i] for i in range(3)]
-                slo = [min(slo[i], lo[i] + at[i]) for i in range(3)]; shi = [max(shi[i], hi[i] + at[i]) for i in range(3)]
-            def _in_sweep(o):
-                bo = o.shape.bounding_box()
-                return not (bo.min.X > shi[0] or bo.max.X < slo[0] or bo.min.Y > shi[1] or bo.max.Y < slo[1]
-                            or bo.min.Z > shi[2] or bo.max.Z < slo[2])
-            near = [o for o in obst if _in_sweep(o)]
-            pend = set(self.detail_pending())
-            # a plain body can't show how its teeth (or threads) slide through a mate it is allowed to touch: while either
-            # side's detail is pending that pair waits for the export, where the drawn detail is swept for real
-            near = [o for o in near if not any((o.pn in mp.allow or mp.pn in o.allow) and (o.pn in pend or mp.pn in pend)
-                                               for mp in mvp)]
-            rk = None
-            if cache is not None:
-                rk = "removal|" + hashlib.sha1((name + repr(path) + repr(sorted(remove)) + "|".join(
-                    _part_key(p, _PAIR_FIELDS) for p in mvp) + "|" + "|".join(
-                    sorted(_part_key(o, _PAIR_FIELDS) for o in near))).encode()).hexdigest()[:16]
-            if rk is not None and rk in cache["old"]:
-                hit = cache["old"][rk]
-                hit = (hit[0], tuple(hit[1])) if hit else None
-            else:
-                hit = _sweep_hit(mv, near, path)
-            if rk is not None:
-                cache["new"][rk] = list(hit) if hit else None
+        sweeps = self._sweep_units()
+        got = self._solve([u for _, us in sweeps for u in us])
+        for (name, moving, path, remove, why), us in sweeps:
+            # the first obstacle met along the path, and at one step the first in part order: what one long sweep finds
+            hit = min(((got[u["key"]][0], n, self.parts[u["o"]].pn, tuple(got[u["key"]][1]))
+                       for n, u in enumerate(us) if got[u["key"]]), default=None)
+            hit = hit[2:] if hit else None
             if hit:
                 out.setdefault("SERVICE", []).append(
                     f"{name}: {', '.join(moving)} hit {hit[0]} after moving ({hit[1][0]:.2f}, {hit[1][1]:.2f}, "
@@ -430,10 +394,10 @@ class Module:
             (x0, x1), (y0, y1), (z0, z1) = box
             zb = Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
             for p in self._others(set()):
-                bb = p.shape.bounding_box()
-                if bb.min.X > x1 or bb.max.X < x0 or bb.min.Y > y1 or bb.max.Y < y0 or bb.min.Z > z1 or bb.max.Z < z0:
+                b = _bounds.box(p.shape)
+                if b[0] > x1 or b[3] < x0 or b[1] > y1 or b[4] < y0 or b[2] > z1 or b[5] < z0:
                     continue
-                ov = p.shape & zb
+                ov = own(p.shape) & zb
                 if ov and sum(s.volume for s in ov.solids()) > 1e-4:
                     out.setdefault("OPEN SPACE", []).append(f"{name}: {p.pn} enters space kept open ({why})")
         for pn, rs, ratio, why in getattr(self, "refs", []):
@@ -463,9 +427,9 @@ class Module:
         rows, M, mx, my, mz = [], 0.0, 0.0, 0.0, 0.0
         for p in self.parts:
             rho = MATERIALS[p.mat][1]
-            v = p.shape.volume
+            v = _fp.volume(p.shape)
             m = v * rho * p.qty
-            c = p.shape.center(CenterOf.MASS)
+            c = _fp.center_of_mass(p.shape)
             rows.append(dict(pn=p.pn, name=p.full_name, vol_in3=round(v, 5), mass_lb=round(m, 4)))
             M += m; mx += m * c.X; my += m * c.Y; mz += m * c.Z
         bb = Compound([p.shape for p in self.parts if p.mat != "SC"]).bounding_box()
@@ -475,17 +439,45 @@ class Module:
                               z=[round(bb.min.Z, 4), round(bb.max.Z, 4)]))
 
     # ---------------- clearance check ----------------
-    def check(self, rule=CLEARANCE_MOVING, touch=1e-4):
+    def check(self, rule=CLEARANCE_MOVING, touch=1e-4, mode=None):
         """Every pair in different motion groups must clear 'rule' (or its designed gap in self.rules),
         at nominal AND worst case (gap minus both parts' surface tolerances). Pairs in the same group may
-        touch but must not overlap, unless one lists the other in allow. Returns a list of problems."""
-        out = []
+        touch but must not overlap, unless one lists the other in allow. Returns a list of problems.
+        mode: "full" (what you get unless check_changed is asking) measures whole solids, and is the only one a release rests
+        on; "screen" is the working check's quick look."""
         P = self.parts
-        boxes = [p.shape.bounding_box() for p in P]
-        gh = [None] * len(P)
-        cache = getattr(self, "_cache", None)
-        keys = [_part_key(p, _PAIR_FIELDS) for p in P] if cache is not None else None
-        stats = self._stats = getattr(self, "_stats", {}); stats.update(pairs_measured=0, pairs_reused=0, pairs_far=0, pairs_rough=0)
+        units = self._pair_units(rule, touch, mode)
+        got = self._solve(units)
+        out = []
+        for u in units:
+            how, res = got[u["key"]]
+            if res:
+                out.append(dict(a=P[u["i"]].full_name, b=P[u["j"]].full_name, **res))
+        return out
+
+    # ---------------- the work, cut into units that can run side by side (checkrun.py) ----------------
+    def _how(self, mode=None):
+        """(mode in force, key text for results measured that way, key text of the full measurement)"""
+        from . import nearby, settings
+        mode = mode or getattr(self, "_mode", "full")
+        if mode not in ("full", "screen"):
+            raise ValueError(f"check mode {mode!r}: full or screen")
+        full = "full:" + settings.key(False)
+        if mode == "full" or not nearby.enabled() or not getattr(self, "rough_first", True):
+            return "full", full, full
+        return "screen", "screen:" + settings.key(True), full
+
+    def _pair_units(self, rule=CLEARANCE_MOVING, touch=1e-4, mode=None):
+        """Every pair of parts that could break a rule, in report order. Pairs that can't report (allowed, one bought
+        kit, a space claim in its own group) or whose boxes are too far apart to matter are left out here."""
+        P = self.parts
+        mode, how, full = self._how(mode)
+        boxes = [_bounds.box(p.shape) for p in P]      # sure to hold the part, unlike the kernel's tight box
+        keys = [_part_key(p, _PAIR_FIELDS) for p in P]
+        stats = self._stats = getattr(self, "_stats", {}); stats["pairs_far"] = 0
+        for k in ("pairs_measured", "pairs_reused", "pairs_rough"):
+            stats.setdefault(k, 0)
+        units = []
         for i in range(len(P)):
             for j in range(i + 1, len(P)):
                 a, b = P[i], P[j]
@@ -493,58 +485,137 @@ class Module:
                     continue
                 if a.internal or b.internal or (a.kit and a.kit == b.kit):
                     continue
-                allowed = b.pn in a.allow or a.pn in b.allow
-                if allowed:                      # an allowed pair can never report: no need to measure it
+                if b.pn in a.allow or a.pn in b.allow:      # an allowed pair can never report: no need to measure it
                     continue
                 need = self.rules.get((a.pn, b.pn), self.rules.get((b.pn, a.pn), rule))
                 moving = a.group != b.group
                 ba, bb = boxes[i], boxes[j]
-                sep = max(ba.min.X - bb.max.X, bb.min.X - ba.max.X, ba.min.Y - bb.max.Y, bb.min.Y - ba.max.Y,
-                          ba.min.Z - bb.max.Z, bb.min.Z - ba.max.Z)
-                if sep > (need if moving else touch) + 0.01:     # boxes too far apart to matter: exact and cheap
-                    stats["pairs_far"] = stats.get("pairs_far", 0) + 1
+                sep = max(ba[0] - bb[3], bb[0] - ba[3], ba[1] - bb[4], bb[1] - ba[4], ba[2] - bb[5], bb[2] - ba[5])
+                # boxes too far apart to matter, at nominal or at worst case (both parts' tolerances): exact and cheap
+                if sep > (need + a.surface_tol + b.surface_tol if moving else touch) + 0.01:
+                    stats["pairs_far"] += 1
                     continue
-                if cache is not None:
-                    ck = "pair|" + "|".join(sorted((keys[i], keys[j]))) + f"|{need}|{touch}"
-                    if ck in cache["old"]:
-                        res = cache["old"][ck]
-                        cache["new"][ck] = res
-                        stats["pairs_reused"] += 1
-                        if res:
-                            r = dict(res); r["a"], r["b"] = a.full_name, b.full_name
-                            out.append(r)
-                        continue
-                    found = len(out)
-                gate = need if moving else touch
-                if getattr(self, "rough_first", True):
-                    from .rough import lower_bound
-                    if gh[i] is None:
-                        gh[i] = _geom_hash(a.shape)
-                    if gh[j] is None:
-                        gh[j] = _geom_hash(b.shape)
-                    if lower_bound(a.shape, b.shape, gh[i], gh[j]) > gate + 0.005:
-                        stats["pairs_rough"] = stats.get("pairs_rough", 0) + 1     # mesh bound clears it: exact
-                        if cache is not None:
-                            cache["new"][ck] = None
-                        continue
-                stats["pairs_measured"] += 1
-                d = a.shape.distance_to(b.shape)
-                if d < touch:
-                    ov = (a.shape & b.shape)
-                    vol = sum(s.volume for s in ov.solids()) if ov else 0.0
-                    if vol > 1e-6 and not allowed:
-                        out.append(dict(a=a.full_name, b=b.full_name, kind="overlap", vol_in3=round(vol, 6)))
-                        if cache is not None:
-                            cache["new"][ck] = out[-1]
-                        continue
-                if moving and not allowed:
-                    wc = d - a.surface_tol - b.surface_tol
-                    if d < need or wc < need:
-                        out.append(dict(a=a.full_name, b=b.full_name, kind="clearance", need=need,
-                                        nominal=round(d, 4), worst=round(wc, 4)))
-                if cache is not None:
-                    cache["new"][ck] = out[found] if len(out) > found else None
+                k = "|pair|" + "|".join(sorted((keys[i], keys[j]))) + f"|{need}|{touch}"
+                units.append(dict(kind="pair", label=f"pair {a.pn} / {b.pn}", i=i, j=j, need=need, moving=moving, touch=touch,
+                                  screen=mode == "screen", key=how + k, full=full + k))
+        return units
+
+    def _part_units(self):
+        from .hardware import VENDOR_VOL
+        rules = self._how("full")[1]                   # part quality is measured one way only
+        ok = getattr(self, "quality_ok", {})
+        units = []
+        for i, p in enumerate(self.parts):
+            if p.internal or p.pn in ok:
+                continue
+            k = _part_key(p)
+            f = (p.src or "")[len("vendor STEP"):].strip() if (p.src or "").startswith("vendor STEP") else ""
+            v = VENDOR_VOL.get(f.split()[0].split("/")[-1]) if f else None      # the volume as supplied is an input too
+            units.append(dict(kind="part", label=f"quality {p.pn}", i=i, key=f"{rules}|part|{k}" + (f"|{v!r}" if v is not None else "")))
+            if getattr(p, "smooth", False):
+                units.append(dict(kind="smooth", label=f"smoothness {p.pn}", i=i, g2=p.smooth == "g2", key=f"{rules}|smooth|{k}|{p.smooth}"))
+        return units
+
+    def _sweep_units(self):
+        """[(service step, [one unit per obstacle it could reach])]. The step's answer is the earliest hit of them all."""
+        ix = {p.pn: i for i, p in enumerate(self.parts)}
+        mode, how, full = self._how()
+        pend = set(self.detail_pending())
+        out = []
+        for r in getattr(self, "removals", []):
+            name, moving, path, remove, why = r
+            mvi = [ix[pn] for pn in moving if pn in ix]
+            mvp = [self.parts[i] for i in mvi]
+            if not mvp:
+                out.append((r, []))
+                continue
+            bs = [_bounds.box(p.shape) for p in mvp]
+            # the swept box: everything the moving parts pass through. An obstacle outside it can't be hit.
+            lo, hi = [min(b[i] for b in bs) for i in range(3)], [max(b[i + 3] for b in bs) for i in range(3)]
+            at = [0.0, 0.0, 0.0]
+            slo, shi = list(lo), list(hi)
+            for leg in path:
+                at = [at[i] + leg[i] for i in range(3)]
+                slo = [min(slo[i], lo[i] + at[i]) for i in range(3)]; shi = [max(shi[i], hi[i] + at[i]) for i in range(3)]
+            mk = hashlib.sha1((repr([tuple(map(float, x)) for x in path]) + "|".join(
+                f"{p.pn}={_fp.exact(p.shape)}" for p in mvp)).encode()).hexdigest()[:20]
+            us = []
+            for o in self._others(set(moving) | set(remove)):
+                bo = _bounds.box(o.shape)
+                if any(bo[i] > shi[i] or bo[i + 3] < slo[i] for i in range(3)):
+                    continue
+                # a plain body can't show how its teeth (or threads) slide through a mate it is allowed to touch: while
+                # either side's detail is pending that pair waits for the export, where the drawn detail is swept for real
+                if any((o.pn in mp.allow or mp.pn in o.allow) and (o.pn in pend or mp.pn in pend) for mp in mvp):
+                    continue
+                k = f"|sweep|{mk}|{_fp.exact(o.shape)}"
+                us.append(dict(kind="sweep", label=f"sweep {name} / {o.pn}", moving=mvi, o=ix[o.pn], path=[tuple(x) for x in path],
+                               screen=mode == "screen", key=how + k, full=full + k))
+            out.append((r, us))
         return out
+
+    def _solve(self, units):
+        """{key: result} for these units: from this run if it has them, from the last run's record when check_changed
+        allows that, and measured now otherwise."""
+        from . import checkrun
+        cache, ready = getattr(self, "_cache", None), getattr(self, "_ready", None)
+        ready = {} if ready is None else ready
+        st = self._stats = getattr(self, "_stats", {})
+        got, todo = {}, {}
+        for u in units:
+            k = u["key"]
+            if k in ready:
+                got[k] = ready[k]
+            elif cache is not None and (k in cache["old"] or u.get("full") in cache["old"]):
+                # a working check may use what a full check measured; a full check never uses what a screen said
+                if k not in cache["old"]:
+                    cache["new"][u["full"]] = cache["old"][u["full"]]
+                got[k] = ready[k] = cache["old"].get(k, cache["old"].get(u.get("full")))
+                n = {"pair": "pairs_reused", "part": "parts_reused", "sweep": "sweeps_reused"}.get(u["kind"])
+                if n:
+                    st[n] = st.get(n, 0) + 1
+            else:
+                todo.setdefault(k, u)
+        t0 = time.time()
+        res = checkrun.run(list(todo.values()), self.parts, getattr(self, "workers", None), log=lambda m: print("check:", m, flush=True))
+        for u, (r, sec, who, tm) in zip(todo.values(), res):
+            got[u["key"]] = ready[u["key"]] = r
+            n = {"pair": "pairs_rough" if u["kind"] == "pair" and r[0] == "rough" else "pairs_measured", "part": "parts_checked",
+                 "sweep": "sweeps_measured"}.get(u["kind"])
+            if n:
+                st[n] = st.get(n, 0) + 1
+            self._timing = getattr(self, "_timing", [])
+            self._timing.append(dict(what=u["label"], kind=u["kind"], seconds=sec, worker=who, parts=tm))
+        if todo:
+            self._runs = getattr(self, "_runs", [])
+            self._runs.append(dict(units=len(todo), wall=time.time() - t0, busy=sum(r[1] for r in res), workers=len({r[2] for r in res})))
+        if cache is not None:
+            for u in units:
+                if u["kind"] != "step" and u.get("full") not in cache["new"]:
+                    cache["new"][u["key"]] = got[u["key"]]
+        return got
+
+    def _measure_all(self, rule=CLEARANCE_MOVING, more=()):
+        """Run every pair, part and sweep in one go, so the workers stay busy to the end; check() and quality() then
+        read the answers. The answers live in self._ready for this one check only. more: further units for the same run."""
+        self._ready = {}
+        return self._solve(self._pair_units(rule) + self._part_units() + [u for _, us in self._sweep_units() for u in us] + list(more))
+
+    @contextmanager
+    def _steady(self, what):
+        """One pass over the design as it is now. Every part is fingerprinted fresh on the way in, and again on the way out: a
+        part that something edited meanwhile, through any handle, would leave a report about two different designs, so that stops it."""
+        with _fp.hold():
+            self._was = [(p, _fp.exact(p.shape), _fp.exact(p.simple) if p.simple is not None else "") for p in self.parts]
+            yield
+        self._still(what)
+
+    def _still(self, what):
+        from .checkrun import CheckIncomplete
+        moved = [p.pn for p, a, b in self._was if _fp.brep_digest(p.shape) != a or (_fp.brep_digest(p.simple) if p.simple is not None else "") != b]
+        if moved or len(self._was) != len(self.parts):
+            raise CheckIncomplete(f"{what}: {', '.join(moved) or 'the parts list'} changed while the check was running, so it has no "
+                                  "verdict. Nothing was passed.")
 
     def _write_depends(self, root):
         """DEPENDS.md: each SPEC entry and the parts built from it (from the part cache's record of what each part
@@ -599,16 +670,20 @@ class Module:
         change since the last run (the cache holds each pair, part and service sweep with a fingerprint of its
         inputs). A pair is measured again when either part changed; a part's quality when anything about it changed;
         a sweep when a moving part or anything inside its swept box changed. So a changed part is checked against
-        every neighbour it can reach, and nothing unchanged is measured twice. A change to the library's own rules
-        throws the whole cache away. Returns (problems, quality, stats). This is a working check: export() always
-        runs the full check from scratch, whatever this said. Parts with fine detail pending are checked as their
+        every neighbour it can reach, and nothing unchanged is measured twice. A change to the library, to a rule table or
+        limit in memory, or to the way of measuring makes the saved results that rest on it unusable. Returns (problems, quality, stats).
+        This is a working check, and what it says is advice: it looks for near faces with a mesh (nearby.py), while export() always
+        measures whole solids, from scratch, whatever this said. AIGINEER_FULL_DISTANCE=1 makes this an audit: whole solids,
+        nothing reused. Parts with fine detail pending are checked as their
         plain shapes unless detail=True; the report says which, and the export draws and checks them all."""
         import time as _t
         if detail:
             self.realize()
         path = cache_path or os.path.join(".aigineer_cache", _safe(self.name) + ".json")
+        from . import nearby
+        audit = not nearby.enabled()
         old = {}
-        if os.path.exists(path):
+        if os.path.exists(path) and not audit:
             try:
                 d = json.load(open(path))
                 if d.get("lib") == _lib_version() and d.get("rule") == rule:
@@ -617,16 +692,22 @@ class Module:
                 old = {}
         self._cache = dict(old=old, new={})
         self._stats = dict(parts_checked=0, parts_reused=0)
+        self._timing, self._runs = [], []
         t0 = _t.time()
+        self._mode = "screen"
         try:
-            chk = self.check(rule)
-            qual = self.quality()
+            with self._steady("check"):
+                how = self._how()[0]
+                self._measure_all(rule)
+                chk = self.check(rule)
+                qual = self.quality()
         finally:
             cache, self._cache = self._cache, None
-        stats = dict(self._stats, seconds=round(_t.time() - t0, 1), cache_entries=len(cache["new"]),
-                     mode="changed only" if old else "full (no usable cache yet)")
+            self._ready, self._mode = None, "full"
+        stats = dict(self._stats, seconds=round(_t.time() - t0, 1), cache_entries=len(cache["new"]), measured=how,
+                     mode="changed only" if old else "audit: everything, nothing reused" if audit else "full (no usable cache yet)")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        json.dump(dict(lib=_lib_version(), rule=rule, entries=cache["new"]), open(path, "w"))
+        _put_json(path, dict(lib=_lib_version(), rule=rule, entries=cache["new"]))
         self.last_check_mode = stats["mode"]
         pend = self.detail_pending()
         stats["detail_pending"] = pend
@@ -634,7 +715,8 @@ class Module:
               f"{stats.get('pairs_reused', 0)} reused; {stats['parts_checked']} parts checked, "
               f"{stats['parts_reused']} reused; {stats['seconds']} s."
               + (f" {len(pend)} part(s) checked plain, fine detail not drawn yet: {', '.join(pend)}." if pend else "")
-              + " The full check runs at export, with all detail drawn.", flush=True)
+              + (" Near faces were found with a mesh: advice, not a release verdict." if how == "screen" else "")
+              + " The full check runs at export, on whole solids with all detail drawn.", flush=True)
         return chk, qual, stats
 
     # ---------------- at the package stage: the hard checks on plain shapes ----------------
@@ -651,7 +733,7 @@ class Module:
             for p in self.parts:
                 if p.simple is not None:
                     p.shape = p.simple.solids()[0] if p.simple.solids() else p.simple
-            for c in self.check(rule):
+            for c in self.check(rule, mode="full"):
                 out.setdefault("CLEARANCE", []).append(
                     f"{c['a']} vs {c['b']}: {c['kind']}" + (f" {c.get('nominal')} (need {c.get('need')})"
                                                              if c["kind"] == "clearance" else f" {c.get('vol_in3')} in^3"))
@@ -690,31 +772,55 @@ class Module:
         <module>_simple.step          simplified bodies (gear/pulley disks) for layout and fast loading
         BOM.csv, check.json, report.md, DRAWINGS.md (datums/fits per part), manifest.json (geometry hash per part: what changed since last drop)
         flat/<pn>_<name>.dxf and .png  bent sheet parts: the unfolded blank (from the solid, not trusted from anywhere)
-        STEP files carry true size: model numbers are inches, export converts (file unit mm)."""
-        root = os.path.join(out_dir, self.name)
+        STEP files carry true size: model numbers are inches, export converts (file unit mm).
+        All of it is built and checked beside the last release and takes its place at the end (release.py): an export that
+        stops, or a STEP file that doesn't read back as its part, leaves the last release as it was. Problems found by the
+        checks don't stop an export: they are in check.json and report.md, as always."""
+        final = os.path.join(out_dir, self.name)
         if not self.parts:
             raise ValueError(f"{self.name}: no parts to export")
-        self.realize()                            # every export carries the real detail, and its full check sees it
-        os.makedirs(os.path.join(root, "parts"), exist_ok=True)
+        from . import perf, release
+        perf.CLOCK.clear()
+        os.makedirs(out_dir, exist_ok=True)
+        root = release.stage(final)               # everything goes here first; the release before this one stays as it is
+        try:
+            with perf.timed("draw fine detail"):
+                self.realize()                    # every export carries the real detail, and its full check sees it
+            with self._steady("export"):
+                mr, chk, qual, changed = self._export_to(root, final, simple, previews)
+            with perf.timed("verify and publish"):
+                release.publish(root, final)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        self.last_check_mode, self.last_quality = "full", qual
+        return final, mr, chk, changed
+
+    def _export_to(self, root, final, simple, previews):
+        from . import perf, release
         ts = "2000-01-01T00:00:00"
-        manifest = {}
+        manifest, prior, files = {}, {}, []
         self._steps_written = 0
-        prev_files = {}
-        try:                                      # last drop's hashes: an unchanged part keeps its STEP file
-            pm = json.load(open(os.path.join(root, "manifest.json")))
-            if pm.get("lib") == _lib_version():   # a library change may change how STEP is written: write them all
-                for v in pm.get("parts", {}).values():
-                    prev_files[os.path.basename(v["file"])] = v["sha1"]
-        except Exception:
+        try:
+            prior = json.load(open(os.path.join(final, "manifest.json")))
+        except (OSError, ValueError):
             pass
-        for p in self.parts:
-            fn = _safe(f"{p.pn}_{p.name}_{p.mat}") + ".step"
-            path = os.path.join(root, "parts", fn)
-            h = _geom_hash(p.shape)
-            if not (os.path.exists(path) and prev_files.get(fn) == h):    # unchanged part: the file on disk is it
-                export_step(p.shape, path, unit=Unit.IN, timestamp=ts)
-                self._steps_written = getattr(self, "_steps_written", 0) + 1
-            manifest[p.full_name] = dict(file=f"parts/{fn}", sha1=h)
+        old = prior.get("parts", {})
+        same = {v["file"]: v["sha1"] for v in old.values()} if prior.get("lib") == _lib_version() else {}
+        for n, p in enumerate(self.parts):
+            rel = "parts/" + _safe(f"{p.pn}_{p.name}_{p.mat}") + ".step"
+            path = os.path.join(root, rel)
+            with perf.timed("fingerprint parts"):
+                h = _geom_hash(p.shape)
+            # an unchanged part keeps its file if that still has the bytes it was released with, and is read back like the rest
+            keep = release.unchanged(final, prior, rel) if same.get(rel) == h else None
+            if keep:
+                shutil.copyfile(keep, path)
+            else:
+                with perf.timed("write part STEPs"):
+                    export_step(_copy_of(p.shape), path, unit=Unit.IN, timestamp=ts)      # the kernel's STEP writer adds to what it writes
+                self._steps_written += 1
+            manifest[p.full_name] = dict(file=rel, sha1=h)
+            files.append((p.pn, rel, [n]))
         for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
             if "sheet_metal" in (p.process or ""):
                 try:
@@ -733,43 +839,54 @@ class Module:
                 p.shape.color = Color(COLORS.get(p.mat, "#999999"))
         except Exception:
             pass
-        full = Compound(children=[p.shape for p in self.parts]); full.label = self.name
-        export_step(full, os.path.join(root, f"{self.name}_full.step"), unit=Unit.IN, timestamp=ts)
+        full = Compound(children=[_copy_of(p.shape) for p in self.parts]); full.label = self.name
+        with perf.timed("write assembly STEP"):
+            export_step(full, os.path.join(root, f"{self.name}_full.step"), unit=Unit.IN, timestamp=ts)
+        files.append(("the assembly", f"{self.name}_full.step", list(range(len(self.parts)))))
         if simple:
             ch = []
             for p in self.parts:
-                s = (p.simple or p.shape).solids()[0]
+                s = _copy_of((p.simple or p.shape).solids()[0])
                 s.label = p.full_name + " (simple)"
                 ch.append(s)
             sc = Compound(children=ch); sc.label = self.name + " simple"
-            export_step(sc, os.path.join(root, f"{self.name}_simple.step"), unit=Unit.IN, timestamp=ts)
-        old = {}
-        mp = os.path.join(root, "manifest.json")
-        if os.path.exists(mp):
-            old = json.load(open(mp)).get("parts", {})
+            with perf.timed("write simple STEP"):
+                export_step(sc, os.path.join(root, f"{self.name}_simple.step"), unit=Unit.IN, timestamp=ts)
         changed = [k for k, v in manifest.items() if old.get(k, {}).get("sha1") != v["sha1"]]
         removed = [k for k in old if k not in manifest]
         self._write_depends(root)
-        json.dump(dict(module=self.name, lib=_lib_version(), parts=manifest, changed_since_last=changed, removed_since_last=removed),
-                  open(mp, "w"), indent=1)
         self._bom(os.path.join(root, "BOM.csv"))
-        mr = self.mass_report()
+        with perf.timed("mass properties"):
+            mr = self.mass_report()
         # Export never reuses a result: every pair, part and sweep is checked from scratch (old={}). The results
         # are recorded so the next check_changed starts from this full check.
         self._cache = dict(old={}, new={}); self._stats = dict(parts_checked=0, parts_reused=0)
+        self._timing, self._runs, self._mode = [], [], "full"
+        self._still("export")                     # before the long part: writing the files has not touched a part
+        back = []                                 # and every STEP file is read back and compared with its part
+        for pn, rel, ps in files:
+            path = os.path.abspath(os.path.join(root, rel))
+            h = release.sha(path)
+            back.append(dict(kind="step", label=f"STEP file of {pn}", path=path, sha=h, parts=ps, key=f"step|{rel}|{h}"))
         try:
-            chk = self.check()
-            qual = self.quality()
+            with perf.timed("measure (workers)"):
+                got = self._measure_all(more=back)
+            bad = [f"{u['label']} {got[u['key']]}" for u in back if got[u["key"]]]
+            if bad:
+                raise release.ReleaseError("not published: " + "; ".join(bad[:8]))
+            with perf.timed("collect and system checks"):
+                chk = self.check()
+                qual = self.quality()
         finally:
             cache, self._cache = self._cache, None
-        self.last_check_mode = "full"
+            self._ready = None
         try:
             cp = os.path.join(".aigineer_cache", _safe(self.name) + ".json")
             os.makedirs(os.path.dirname(cp), exist_ok=True)
-            json.dump(dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]), open(cp, "w"))
+            _put_json(cp, dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]))
         except Exception:
             pass
-        json.dump(dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {})), open(os.path.join(root, "check.json"), "w"), indent=1)
+        _put_json(os.path.join(root, "check.json"), dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {})))
         if "GD&T" in self.review:
             self.review["GD&T"] = ["no datums or tolerances yet (gdt=) on parts that locate others: "
                                    + ", ".join(self.review["GD&T"]) if isinstance(self.review["GD&T"][0], str)
@@ -777,6 +894,7 @@ class Module:
         from .dfm import drawing_notes
         open(os.path.join(root, "DRAWINGS.md"), "w").write(drawing_notes(self))
         _report(root, self, mr, chk, changed, removed, qual)
+        t_draw = time.perf_counter()
         if previews:
             try:
                 from .render import render
@@ -789,8 +907,15 @@ class Module:
                                   title=f"{p.pn} {p.name}: smooth stripes mean a smooth surface")
             except Exception as e:  # previews are a convenience
                 print("preview skipped:", e)
-        self.last_quality = qual
-        return root, mr, chk, changed
+        perf.CLOCK["pictures"] = [1, time.perf_counter() - t_draw]
+        try:
+            perf.write(self, root)
+        except Exception as e:                    # a report about speed never stops an export
+            print("performance report skipped:", e)
+        # last: what this release holds, file by file. release.verify() checks a folder against it, now and any time later
+        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), parts=manifest, changed_since_last=changed,
+                                                            removed_since_last=removed, files=release.listing(root)))
+        return mr, chk, qual, changed
 
     def _bom(self, path):
         with open(path, "w", newline="") as f:
@@ -803,16 +928,30 @@ class Module:
                             round(m, 4), p.surface_tol, p.note])
 
 
+def _copy_of(s):
+    """A copy to hand to a file writer: its own topology, the same bodies, names and colors."""
+    from .checkrun import own
+    kids = [_copy_of(x) for x in getattr(s, "children", ())]
+    c = Compound(children=kids) if kids else own(s)
+    c.label, c.color = s.label, getattr(s, "color", None)
+    return c
+
+
+def _put_json(path, d):
+    """Whole file or no file."""
+    with open(path + ".tmp", "w") as f:
+        json.dump(d, f, indent=1)
+    os.replace(path + ".tmp", path)
+
+
 def _safe(t):
     import re
     return re.sub(r"[^A-Za-z0-9._-]+", "-", t.replace("#", "no")).strip("-")
 
 
 def _geom_hash(shape):
-    bb = shape.bounding_box()
-    c = shape.center(CenterOf.MASS)
-    key = f"{shape.volume:.7f}|{shape.area:.6f}|{bb.min}|{bb.max}|{c}|{len(shape.faces())}"
-    return hashlib.sha1(key.encode()).hexdigest()[:12]
+    """The exact id of a shape's geometry and placement (fingerprint.py). Kept under its old name for callers."""
+    return _fp.exact(shape)
 
 
 def _report(root, mod, mr, chk, changed, removed, qual=None):
@@ -871,8 +1010,9 @@ def _report(root, mod, mr, chk, changed, removed, qual=None):
 
 # ---------------- incremental checking: reuse what did not change, never what did ----------------
 def _lib_version():
-    """Hash of the library's own code: any change to a rule throws the whole cache away."""
-    h = hashlib.sha1()
+    """Hash of the library's own code and the CAD kernel under it: any change to a rule, or to the kernel that
+    measures, throws every cached check away."""
+    h = hashlib.sha1((_fp.SCHEME + _fp.kernel_id()).encode())
     here = os.path.dirname(os.path.abspath(__file__))
     for fn in sorted(os.listdir(here)):
         if fn.endswith(".py"):
@@ -895,33 +1035,10 @@ def _part_key(p, fields=None):
 
 
 def _sweep_hit(mv, obst, path, step=0.05):
-    """First obstacle a set of bodies runs into along path (legs in in), checked every 'step' in as before.
-    Faster, same answer: a body that is d away from an obstacle can't reach it in less than d of travel, so the
-    steps inside that distance are skipped for that obstacle, and the overlap test runs only when they are close."""
-    from build123d import Pos, Compound
+    """First obstacle a set of bodies runs into along path (legs in in), checked every 'step' in: (part number, offset)
+    or None. Module's own service checks run the same measurement one obstacle at a time (checkrun.sweep_unit)."""
     if not mv:
         return None
-    allm = Compound(children=list(mv))
-    nxt = {}
-    at, trav = (0.0, 0.0, 0.0), 0.0
-    for leg in path:
-        L = math.sqrt(sum(c * c for c in leg)); n = max(1, int(math.ceil(L / step)))
-        for k in range(1, n + 1):
-            off = tuple(at[i] + leg[i] * k / n for i in range(3)); tk = trav + L * k / n
-            moved_all = None
-            for oi, o in enumerate(obst):
-                if tk < nxt.get(oi, -1.0):
-                    continue
-                if moved_all is None:
-                    moved_all = Pos(*off) * allm
-                d = moved_all.distance_to(o.shape)
-                if d > 1e-4:
-                    nxt[oi] = tk + d - 1e-6
-                    continue
-                for s in mv:
-                    ov = (Pos(*off) * s) & o.shape
-                    v = sum(x.volume for x in ov.solids()) if ov else 0.0
-                    if v > 1e-5:
-                        return (o.pn, off)
-        at = tuple(at[i] + leg[i] for i in range(3)); trav += L
-    return None
+    from .checkrun import sweep_unit
+    hits = [(h[0], n, o.pn, h[1]) for n, o in enumerate(obst) for h in [sweep_unit(mv, o.shape, path, step)] if h]
+    return min(hits)[2:] if hits else None

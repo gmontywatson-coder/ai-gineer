@@ -31,6 +31,9 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Builds that redo only what changed: `@part_cache` part functions keyed on their code, arguments and the SPEC
   numbers they read (DEPENDS.md lists what each number drives), plain and detail stages cached apart, unchanged
   STEP files kept, and `safe_fillet` that steps a radius down and logs every edge it could not blend.
+- Checks that run side by side and are never called clean when one is missing, exact geometry identities behind every saved
+  result, a time report beside each export, one-page job summaries instead of log watching, focused SPEC views, and early checks
+  against neighbouring sections' published solids (`references/running.md`, `qualification/`).
 - Smooth shapes without fighting the fillet kernel: corners rounded in the sketch, swoops swept along a path
   around a keep-out, a fillet planner (inside before outside, big before small, exact cuts last), and a
   smoothness check with a reflection-stripe render.

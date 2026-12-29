@@ -259,11 +259,10 @@ def finish(body, inside=0.0, outside=0.0, edges=None, keep=(), cuts=(), tag="", 
 # ---------------- 4. smoothness: creases, curvature jumps, and a striped render ----------------
 def _curv(face, pt):
     """Largest absolute principal curvature of face at pt (1/in), or None."""
+    from .kernel import cls                    # outside the try: a missing kernel class is an error, not "no curvature"
+    BRep_Tool, GeomAPI_ProjectPointOnSurf = cls("BRep", "BRep_Tool"), cls("GeomAPI", "GeomAPI_ProjectPointOnSurf")
+    GeomLProp_SLProps, gp_Pnt = cls("GeomLProp", "GeomLProp_SLProps"), cls("gp", "gp_Pnt")
     try:
-        from OCP.BRep import BRep_Tool
-        from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
-        from OCP.GeomLProp import GeomLProp_SLProps
-        from OCP.gp import gp_Pnt
         srf = BRep_Tool.Surface_s(face.wrapped)
         pr = GeomAPI_ProjectPointOnSurf(gp_Pnt(pt.X, pt.Y, pt.Z), srf)
         if pr.NbPoints() == 0:
