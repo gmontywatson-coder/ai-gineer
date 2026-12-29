@@ -40,6 +40,8 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Choosing how to build a thing before detailing it: joints, guides, toothed belts and touching surfaces laid out more than one way
   and weighed for one builder, with what would turn the choice round (`weigh_up.py`, `riveting.py`, `slides.py`, `syncbelt.py`,
   `contact.py`, `tally.py`; `references/ways-to-build.md`, `references/contact-surfaces.md`).
+- A shop's own standard as a choice, not a default: fabrication profiles (`use_profile("grid_tube")`) hold a drilling grid, prices and
+  hours, or product names; without one, only general rules apply (`references/profiles.md`).
 - Claude's 3D Builds as a viewer for any export (parts named, colored and weighed as in the build) and as a
   package-stage sketchpad whose dragged sizes come back into the SPEC (`references/3d-builds.md`).
 - `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
