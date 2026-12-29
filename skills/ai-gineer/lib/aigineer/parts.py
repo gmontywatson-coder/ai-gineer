@@ -791,6 +791,16 @@ class Module:
         if not self.parts:
             raise ValueError(f"{self.name}: no parts to export")
         from . import perf, release
+        identities = {}
+        for part in self.parts:
+            keys = [('manifest', part.full_name),
+                    ('STEP', _safe(f"{part.pn}_{part.name}_{part.mat}").casefold())]
+            if "sheet_metal" in (part.process or ""):
+                keys.append(('blank', _safe(f"{part.pn}_{part.name}").casefold()))
+            for key in keys:
+                if key in identities:
+                    raise release.ReleaseError(f"identity collision in {key[0]} between {identities[key]} and {part.pn}")
+                identities[key] = part.pn
         perf.CLOCK.clear()
         os.makedirs(out_dir, exist_ok=True)
         root = release.stage(final)               # everything goes here first; the release before this one stays as it is
