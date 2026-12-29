@@ -15,21 +15,21 @@ ALWAYS = ("SPEC_REV", "MODULE", "LIMITS", "LOADS", "CONSTRAINTS", "FUNCTIONS", "
           "CHALLENGES", "DELETED", "OPEN", "GAPS", "FITS", "MATERIALS")      # and every name that starts with WAITING
 
 
-def _load(path):
+def _load(path, data):
     sp = importlib.util.spec_from_file_location("_spec_view_", path)
     m = importlib.util.module_from_spec(sp)
     sys.path.insert(0, os.path.dirname(os.path.abspath(path)))
     try:
-        sp.loader.exec_module(m)
+        exec(compile(data, os.fspath(path), "exec", dont_inherit=True), vars(m))
     finally:
         sys.path.pop(0)
     return m
 
 
-def _names(path):
+def _names(data):
     """top-level names in the SPEC and the line each is on"""
     out = {}
-    for n in ast.parse(open(path, encoding="utf-8").read()).body:
+    for n in ast.parse(data).body:
         ts = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AnnAssign, ast.AugAssign)) else []
         for t in ts:
             for x in ast.walk(t):
@@ -69,11 +69,13 @@ def _fmt(v, n=100):
 def view(spec, functions, always=(), cache=None, known=()):
     """Markdown for the cached functions whose names start with one of functions (a section module's name, usually)."""
     from .buildcache import _vh
-    m, names, rec = _load(spec), _names(spec), reads(cache)
+    with open(spec, "rb") as src:
+        data = src.read()
+    m, names, rec = _load(spec, data), _names(data), reads(cache)
     fns = sorted(f for f in rec if any(f == x or f.startswith(x + ".") for x in functions))
     if not fns:
         raise SystemExit(f"no cached build of {', '.join(functions)} yet: build it once, or read the SPEC itself")
-    sha = hashlib.sha256(open(spec, "rb").read()).hexdigest()[:16]
+    sha = hashlib.sha256(data).hexdigest()[:16]
     who, stale = {}, []
     for f, d in rec.items():
         for p in d:
@@ -113,8 +115,11 @@ def view(spec, functions, always=(), cache=None, known=()):
     miss = [k for k in known if k not in rec]
     if miss:
         L += ["", "Functions with no cached record, so their reads aren't covered: " + ", ".join(miss)]
+    with open(spec, "rb") as src:
+        if data != src.read():
+            raise RuntimeError("SPEC changed while generating the view")
     return "\n".join(L) + "\n", dict(functions=len(fns), entries=len(seen), not_shown=len(rest), changed_since=stale, spec_sha=sha,
-                                     spec_bytes=os.path.getsize(spec))
+                                     spec_bytes=len(data))
 
 
 def is_stale(view_path, spec):
