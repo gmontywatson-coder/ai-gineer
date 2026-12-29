@@ -47,6 +47,7 @@ on a job with model calls, not reading the same pages again, and finding a clash
   `manifest.json`: `[]` means every file is what was released. Do it before files go to a shop.
 - `parts/` and `flat/` hold release files only and are emptied of anything a new release doesn't have. Other files you keep in the
   folder stay.
+- A service step or motion that names a part that isn't in the design fails the gate.
 
 ## Rounds the kernel may never finish
 - Never put a clock limit on a kernel call. On a busy computer a slow round passes the limit one day and is dropped the

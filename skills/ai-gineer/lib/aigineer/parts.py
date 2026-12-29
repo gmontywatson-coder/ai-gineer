@@ -355,6 +355,14 @@ class Module:
         from build123d import Pos, Box, Cylinder, Axis, Vector
         from .checkrun import own
         out = {}
+        have = {p.pn for p in self.parts}
+        for name, moving, path, remove, why in getattr(self, "removals", []):
+            # a step can only be shown to work if everything it moves is there to be moved
+            gone = [pn for pn in moving if pn not in have]
+            if gone or not moving:
+                out.setdefault("SERVICE", []).append(
+                    f"{name}: " + (f"moves {', '.join(gone)}, which " + ("is" if len(gone) == 1 else "are") + " not in the design"
+                                   if gone else "names no part to move") + ", so this step is not shown to work")
         sweeps = self._sweep_units()
         got = self._solve([u for _, us in sweeps for u in us])
         for (name, moving, path, remove, why), us in sweeps:
@@ -366,7 +374,8 @@ class Module:
                 out.setdefault("SERVICE", []).append(
                     f"{name}: {', '.join(moving)} hit {hit[0]} after moving ({hit[1][0]:.2f}, {hit[1][1]:.2f}, "
                     f"{hit[1][2]:.2f}) {('- ' + why) if why else ''}")
-            self.removal_ok = getattr(self, "removal_ok", {}); self.removal_ok[name] = not hit
+            self.removal_ok = getattr(self, "removal_ok", {}); self.removal_ok[name] = \
+                not hit and bool(moving) and all(pn in have for pn in moving)
         for name, body, holes, me, ref in getattr(self, "interfaces", []):
             if not any(p.pn == body for p in self.parts):
                 out.setdefault("INTERFACE", []).append(f"{name}: body {body} missing"); continue

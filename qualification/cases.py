@@ -284,13 +284,15 @@ def wrong_material(A, w):
                 alloy=c("AL", 0.030), alloy_ok=c("ZN", 0.030))       # least wall 0.040 in aluminum, 0.015 in zinc
 
 
-@case("a missing part: a traced function, a carried-over part, an interface body", traced=["FUNCTIONS"], inherited=["missing"], interface=["INTERFACE"])
+@case("a missing part: a traced function, a carried-over part, an interface body", traced=["FUNCTIONS"], inherited=["missing"], interface=["INTERFACE"],
+      moved=["SERVICE"])
 def missing_component(A, w):
     a = good(A, gear=False); a.trace("F1", ["Q-01", "Q-99"], "plate and brace")
     b = good(A, gear=False); b.require(inherit={"Q-98": ("bolt pattern",)})
     c = good(A, gear=False); c.interface("frame", "Q-97", [(1.16, 1.16, 0.1, 0.24, (0, 0, 1))])
+    d = good(A, gear=False); d.removal("lift the battery", ["Q-96"], [(0, 0, 2.0)], why="service")
     out = {}
-    for k, m in (("traced", a), ("inherited", b), ("interface", c)):
+    for k, m in (("traced", a), ("inherited", b), ("interface", c), ("moved", d)):
         try:
             out[k] = full(m)
         except Exception as e:
@@ -466,6 +468,7 @@ FINDS = {
     ("missing_component", "traced"): [("FUNCTIONS", "Q-99")],
     ("missing_component", "inherited"): [("Q-98", "is missing"), ("ASSUMPTIONS", "Q-98 is carried over with no challenge row")],
     ("missing_component", "interface"): [("INTERFACE", "body Q-97 missing")],
+    ("missing_component", "moved"): [("SERVICE", "lift the battery: moves Q-96")],
     ("excess_weight", "full"): [("MASS", "over the budget 0.7 lb")],
     ("low_safety_factor", "part"): [("Q-01", "safety factor 0.94 under 1.0")],
     ("low_safety_factor", "tooth"): [("MESH", "tooth bending SF 0.15 under 1"), ("MESH", "tooth contact SF 0.17 under 1")],
@@ -484,6 +487,7 @@ CORRECTED = {
     ("symmetric_holes_cached", "after"): "two plates shared one fingerprint, so an old clear result was used",
     ("tolerance_collision", "wide"): "the pair was dropped on its nominal gap before the tolerances were counted",
     ("tolerance_collision", "wider"): "the pair was dropped on its nominal gap before the tolerances were counted",
+    ("missing_component", "moved"): "a service step that moves a part that isn't there passed (its own commit: this changes what passes)",
     ("stale_part_cache", "helper"): "a saved part was used after the helper module it calls had changed",
     ("stale_part_cache", "closure"): "a saved part was used after a value its function holds had changed",
 }

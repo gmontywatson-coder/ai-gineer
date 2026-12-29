@@ -16,6 +16,28 @@ def _box(A, x0, x1, pn, group, tol=0.0, **k):
     return A.Part(pn, pn, "AL", "cnc_mill", A.box(x0, x1, 0, 1, 0, 1).solids()[0], group=group, tol=tol, role="mechanism", **k)
 
 
+# ------------------------------------------------------------------ 1. a service step that names a part that isn't there
+@test
+def f1_missing_moved_part_blocks(A, C):
+    m = C.good(A, gear=False); m.removal("lift the battery", ["Q-96"], [(0, 0, 2.0)])
+    s = C.full(m)["quality"].get("SERVICE", [])
+    assert any("Q-96" in x and "lift the battery" in x for x in s), s
+
+
+@test
+def f1_mixed_list_blocks_and_still_sweeps(A, C):
+    m = C.good(A, gear=False); m.add(A.Part("Q-51", "Sensor post", "FE", "bought", A.cyl(0, 0, 0.1, 1.9, 2.5), src="catalog post"))
+    m.removals = []; m.removal("lift the cover", ["Q-41", "Q-95"], [(0, 0, 2.0)])
+    r = C.full(m); s = r["quality"].get("SERVICE", [])
+    assert any("Q-95" in x and "lift the cover" in x for x in s), s          # the absent one is named
+    assert any("Q-51" in x for x in s), s                                    # and the present one is still swept
+    assert r["service"]["lift the cover"] is False
+    m = C.good(A, gear=False); m.motion("shift", ["Q-94"], [(0, 0, 1.0)])     # a motion is the same kind of step
+    assert "Q-94" in json.dumps(C.full(m)["quality"].get("SERVICE", []))
+    m = C.good(A, gear=False); m.removal("lift the battery", ["Q-96"], [(0, 0, 2.0)])
+    assert "Q-96" in json.dumps(m.package_check().get("SERVICE", []))
+
+
 # ------------------------------------------------------------------ 2. what is on disk is what was checked
 def _export(A, C, m=None, out="out"):
     m = m or C.good(A, gear=False)
