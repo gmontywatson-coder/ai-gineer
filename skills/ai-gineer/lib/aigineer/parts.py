@@ -189,13 +189,13 @@ class Module:
         if cap and cap[0]:
             mr = self.mass_report()
             pend = self.detail_pending()
-            if mr["mass_lb"] > float(cap[0]) * 1.02 and pend:
+            if self._mass_unrounded() > float(cap[0]) and pend:
                 self.review.setdefault("MASS", []).append(
-                    f"{REVIEW}mass {mr['mass_lb']} lb with {len(pend)} part(s) still plain is over the budget {cap[0]} lb "
+                    f"{REVIEW}mass {self._mass_unrounded():.10g} lb with {len(pend)} part(s) still plain is over the budget {cap[0]} lb "
                     f"({cap[1]}); plain bodies are the heavy side, and the export weighs the drawn parts against it")
-            elif mr["mass_lb"] > float(cap[0]) * 1.02:
+            elif self._mass_unrounded() > float(cap[0]):
                 out.setdefault("MASS", []).append(
-                    f"mass {mr['mass_lb']} lb is over the budget {cap[0]} lb ({cap[1]}). "
+                    f"mass {self._mass_unrounded():.10g} lb is over the budget {cap[0]} lb ({cap[1]}). "
                     "Delete what traces to no requirement before thinning a real load path")
         # The givens were questioned before any part (references/challenge.md). A lock is reported, not overridden.
         ch = getattr(self, "challenges", None)
@@ -432,6 +432,9 @@ class Module:
         return next(p for p in self.parts if p.pn == pn)
 
     # ---------------- mass properties ----------------
+    def _mass_unrounded(self):
+        return math.fsum(_fp.volume(p.shape) * MATERIALS[p.mat][1] * p.qty for p in self.parts)
+
     def mass_report(self):
         rows, M, mx, my, mz = [], 0.0, 0.0, 0.0, 0.0
         for p in self.parts:
@@ -752,8 +755,8 @@ class Module:
                 out.setdefault(k, []).extend(v)
             mr = self.mass_report()
             cap = getattr(self, "mass_cap", None)
-            if cap and mr["mass_lb"] > cap[0]:
-                out.setdefault("MASS", []).append(f"plain-body mass {mr['mass_lb']} lb is over the {cap[0]} lb budget")
+            if cap and self._mass_unrounded() > float(cap[0]):
+                out.setdefault("MASS", []).append(f"plain-body mass {self._mass_unrounded():.10g} lb is over the {cap[0]} lb budget")
         finally:
             for p, sh in saved:
                 p.shape = sh
