@@ -940,10 +940,23 @@ class Module:
 def _copy_of(s):
     """A copy to hand to a file writer: its own topology, the same bodies, names and colors."""
     from .checkrun import own
-    kids = [_copy_of(x) for x in getattr(s, "children", ())]
-    c = Compound(children=kids) if kids else own(s)
+    kids = list(getattr(s, "children", ()))
+    if kids and _made_of(s, kids):
+        # moving a group moves its body and leaves its children's own places alone, so the group's move is put back once, here
+        c = Compound(children=[_copy_of(x) for x in kids]); c.locate(s.location)
+    else:
+        c = own(s)
     c.label, c.color = s.label, getattr(s, "color", None)
     return c
+
+
+def _made_of(s, kids):
+    """Is the group's body, the one that was checked, still exactly its children? Not if a child was moved after it was grouped."""
+    from .kernel import cls
+    it = cls("TopoDS", "TopoDS_Iterator")(s.wrapped, False, False); inside = []
+    while it.More():
+        inside.append(it.Value()); it.Next()
+    return len(inside) == len(kids) and all(a.IsEqual(k.wrapped) for a, k in zip(inside, kids))
 
 
 def _put_json(path, d):

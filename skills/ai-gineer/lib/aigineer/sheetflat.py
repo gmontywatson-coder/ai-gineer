@@ -114,6 +114,8 @@ def thickness(shape, faces=None):
 
 def unfold(shape, t=None, K=K_DEFAULT):
     """Flat pattern of a bent sheet solid. Returns Flat; Flat.ok False with a reason when it can't be unfolded."""
+    from .checkrun import own
+    shape = own(shape)                       # laying faces flat writes extra curves onto the edges they came from: never the part's
     faces, adj, shared = _adjacency(shape)
     t = t or thickness(shape)
     if t <= 0:

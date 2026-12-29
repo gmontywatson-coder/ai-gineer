@@ -479,5 +479,69 @@ def f7_wall_limit_is_the_original(A, C):
     t = open(quality.__file__).read(); assert "if w and w[0] < wmin:" in t and "1e-6" not in t.split("def part_issues")[1].split("nm = part.name")[0]
 
 
+# ------------------------------------------------------------------ 8. found in use: writing files for parts that aren't one plain solid
+def _groups():
+    """parts made of several bodies: as made, moved, turned after a move, and a moved group inside a moved group"""
+    from build123d import Box, Compound, Pos, Rot
+    pair = lambda: Compound(children=[Box(1, 1, 1), Pos(3, 0, 0) * Box(1, 1, 1)])
+    return [pair(), Pos(-1, 0, 4) * pair(), Pos(2, 0, 9) * Rot(0, 30, 0) * (Pos(0, 5, 0) * pair()),
+            Pos(4, 0, 18) * Compound(children=[Pos(1, 1, 1) * pair(), Pos(0, 0, 4) * Box(1, 2, 3)])]
+
+
+@test
+def f8_moved_group_is_written_where_it_is(A, C):
+    from build123d import import_step
+    from aigineer.parts import _copy_of
+    m = A.Module("groups"); box = lambda s: [round(float(v), 6) for q in (s.bounding_box().min, s.bounding_box().max) for v in (q.X, q.Y, q.Z)]
+    for n, g in enumerate(_groups()):
+        c = _copy_of(g)
+        assert box(c) == box(g) and len(c.solids()) == len(g.solids()), (n, box(c), box(g))
+        assert not any(x.wrapped.IsPartner(y.wrapped) for x in c.solids() for y in g.solids()), f"{n}: the copy shares a body with the part"
+        c2 = _copy_of(c); assert box(c2) == box(g), (n, "a copy of a copy moved")
+        m.add(A.Part(f"Q-6{n}", f"Bought unit {n}", "FE", "bought", g, group=f"g{n}", src="catalog unit"))
+    # a child moved after it was grouped: what is written is the body that was checked
+    from build123d import Pos
+    g = _groups()[1]; was = box(g); g.children[0].move(Pos(0, 0, 50)); assert box(g) == was == box(_copy_of(g)), (was, box(g), box(_copy_of(g)))
+    m.add(A.Part("Q-69", "Bought unit 9", "FE", "bought", Pos(0, 0, 40) * g, group="g9", src="catalog unit"))
+    before = [A.fingerprint.brep_digest(p.shape) for p in m.parts]
+    root = m.export("out", previews=False)[0]
+    assert [A.fingerprint.brep_digest(p.shape) for p in m.parts] == before
+    for p in m.parts:
+        f = [x for x in os.listdir(root + "/parts") if x.startswith(p.pn)][0]
+        got = import_step(f"{root}/parts/{f}").bounding_box(); want = p.shape.bounding_box()
+        assert all(abs(getattr(getattr(got, e), k) / 25.4 - getattr(getattr(want, e), k)) < 1e-5 for e in ("min", "max") for k in "XYZ"), p.pn
+
+
+def _angle():
+    from build123d import Axis, BuildLine, BuildPart, BuildSketch, Plane, Polyline, extrude, fillet, make_face
+    with BuildPart() as b:
+        with BuildSketch(Plane.XZ):
+            with BuildLine():
+                Polyline((0, 0), (2, 0), (2, 0.125), (0.125, 0.125), (0.125, 1.5), (0, 1.5), close=True)
+            make_face()
+        extrude(amount=1)
+        for at, r in ((0.125, 0.125), (0.0, 0.25)):
+            fillet([e for e in b.edges().filter_by(Axis.Y) if abs(e.center().X - at) < 1e-6 and abs(e.center().Z - at) < 1e-6], r)
+    return b.part.solids()[0]
+
+
+@test
+def f8_unfolding_leaves_a_bent_part_alone(A, C):
+    from aigineer import sheetflat
+    s = _angle(); was = A.fingerprint.brep_digest(s)
+    fl = sheetflat.unfold(s); assert fl.ok, fl.reason
+    # laid flat: both legs less the outside setbacks (radius + thickness each), plus the neutral line of a quarter turn
+    long = (2 - 0.25) + (1.5 - 0.25) + math.pi / 2 * (0.125 + sheetflat.K_DEFAULT * 0.125)
+    assert abs(sum(f.area for f in fl.blank.faces()) - long * 1.0) < 1e-4, (fl.blank.area, long)
+    assert A.fingerprint.brep_digest(s) == was, "unfold() changed the part it was given"
+    p = A.Part("Q-70", "Angle", "AL", "sheet_metal", s, group="fixed", role="structure", grade="5052-H32", note="governor: stiffness")
+    sheetflat.flat_issues(p); assert A.fingerprint.brep_digest(s) == was, "flat_issues() changed the part"
+    m = A.Module("bent"); m.add(p); root = m.export("out", previews=True)[0]
+    assert A.fingerprint.brep_digest(s) == was
+    assert sorted(x.rsplit(".", 1)[1] for x in os.listdir(root + "/flat")) == ["dxf", "png"]
+    from aigineer import release
+    assert release.verify(root) == []
+
+
 if __name__ == "__main__":
     main(T, __file__)
