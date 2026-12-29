@@ -12,7 +12,7 @@ report.md stay on disk to be opened when a line needs a closer look.
 
 A job that died, timed out or left no fresh check.json is INCOMPLETE, never clean. Exit code: 0 clean, 1 problems found,
 2 incomplete."""
-import argparse, json, math, os, signal, subprocess, sys, time, uuid
+import argparse, collections, json, math, os, signal, subprocess, sys, time, uuid
 
 SHOW = 6             # problems of one kind printed in full
 WIDTH = 230
@@ -31,6 +31,16 @@ def _fresh(root, since):
         if "check.json" in fs and os.path.getmtime(os.path.join(d, "check.json")) >= since - 1:
             out.append(os.path.join(d, "check.json"))
     return sorted(out)
+
+
+def _owner(path):
+    """the id of the job that wrote this check.json: "" when no job did, or an older copy of the library"""
+    try:
+        with open(path) as f:
+            c = json.load(f)
+        return c.get("job_id", "") if isinstance(c, dict) and c else "unreadable"
+    except (OSError, ValueError):
+        return "unreadable"
 
 
 def summarize(path, job_id=None):
@@ -72,7 +82,7 @@ def summarize(path, job_id=None):
 
 def run(cmd, name="job", out=".aigineer_cache/jobs", timeout=None, watch=".", expect=()):
     os.makedirs(out, exist_ok=True)
-    strict = name.lower() == "export" or bool(expect)
+    strict = name.lower().startswith("export") or bool(expect)
     job_id = uuid.uuid4().hex
     child_env = dict(os.environ, AIGINEER_RESULT_ID=job_id)
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + job_id[:12]
@@ -92,13 +102,13 @@ def run(cmd, name="job", out=".aigineer_cache/jobs", timeout=None, watch=".", ex
         except KeyboardInterrupt:
             why = "interrupted"
             os.killpg(p.pid, signal.SIGKILL); code = p.wait()
-    n, L, seen = 0, [], _fresh(watch, t0)
+    n, L, seen, other = 0, [], [], []
+    for c in _fresh(watch, t0):                        # another build may be writing in the same folder: its results are not this job's
+        (seen if _owner(c) in (job_id, "unreadable") else other).append(os.path.realpath(c))
     if strict:
-        # Explicit paths provide the completeness contract for multi-output commands.
-        targets = {os.path.realpath(path) for path in expect}
-        seen = sorted(targets | {os.path.realpath(path) for path in seen})
+        seen = sorted({os.path.realpath(x) for x in expect} | set(seen))      # what was asked for has to be there, and be this job's
         if not seen:
-            why = why or "missing check.json"
+            why = why or "this job published no check.json"
     for c in seen:
         try:
             k, ls = summarize(c, job_id)
@@ -120,10 +130,13 @@ def run(cmd, name="job", out=".aigineer_cache/jobs", timeout=None, watch=".", ex
     verdict = "INCOMPLETE: " + why if not done else "PROBLEMS FOUND" if n else "CLEAN" if seen else "FINISHED (no check.json written)"
     head = f"{name}: {verdict}, {time.time() - t0:.0f} s"
     if not done:                                       # the last lines usually say why
-        tail = [_short(x) for x in open(log, errors="replace").read().splitlines() if x.strip() and "Warning" not in x][-12:]
+        with open(log, errors="replace") as f:
+            tail = list(collections.deque((_short(x) for x in f if x.strip() and "Warning" not in x), 12))
         L = ["  nothing may be called clean from this run; last output:"] + ["    " + x for x in tail] + (["  written before it stopped:"] + L if L else [])
     if len(L) > 36:
         L = L[:35] + [f"  {len(L)-35} further lines omitted. All result paths in {rec}"]
+    if other:
+        L.append(f"  not counted: {len(other)} fresh check.json that this job didn't write, such as {other[0]}")
     text = "\n".join([head] + L + [f"  full log: {os.path.abspath(log)} ({os.path.getsize(log) / 1024:.0f} KB)"])
     state.update(state="done" if done else "incomplete", verdict=verdict, problems=n, exit=code, seconds=round(time.time() - t0, 1),
                  results=seen, summary=text)

@@ -1,5 +1,5 @@
 """Part registry: names, materials, BOM, mass/CG, clearance check, STEP export, previews."""
-import csv, hashlib, json, math, os, re, shutil, time
+import copy, csv, hashlib, json, math, os, re, shutil, time
 from dataclasses import dataclass, field
 from build123d import Compound, export_step, Unit, CenterOf
 from contextlib import contextmanager
@@ -189,13 +189,13 @@ class Module:
         if cap and cap[0]:
             mr = self.mass_report()
             pend = self.detail_pending()
-            if self._mass_unrounded() > float(cap[0]) and pend:
+            if self._over(cap) and pend:
                 self.review.setdefault("MASS", []).append(
-                    f"{REVIEW}mass {self._mass_unrounded():.10g} lb with {len(pend)} part(s) still plain is over the budget {cap[0]} lb "
+                    f"{REVIEW}mass {self._over(cap)} lb with {len(pend)} part(s) still plain is over the budget {cap[0]} lb "
                     f"({cap[1]}); plain bodies are the heavy side, and the export weighs the drawn parts against it")
-            elif self._mass_unrounded() > float(cap[0]):
+            elif self._over(cap):
                 out.setdefault("MASS", []).append(
-                    f"mass {self._mass_unrounded():.10g} lb is over the budget {cap[0]} lb ({cap[1]}). "
+                    f"mass {self._over(cap)} lb is over the budget {cap[0]} lb ({cap[1]}). "
                     "Delete what traces to no requirement before thinning a real load path")
         # The givens were questioned before any part (references/challenge.md). A lock is reported, not overridden.
         ch = getattr(self, "challenges", None)
@@ -432,8 +432,13 @@ class Module:
         return next(p for p in self.parts if p.pn == pn)
 
     # ---------------- mass properties ----------------
-    def _mass_unrounded(self):
-        return math.fsum(_fp.volume(p.shape) * MATERIALS[p.mat][1] * p.qty for p in self.parts)
+    def _over(self, cap):
+        """The mass as text if it is over the cap, else "". Compared before rounding; a cap set to exactly what the parts weigh
+        is met, whatever the last binary digit says."""
+        m, c = math.fsum(_fp.volume(p.shape) * MATERIALS[p.mat][1] * p.qty for p in self.parts), float(cap[0])
+        if m <= c * (1 + 1e-9):
+            return ""
+        return f"{m:.4f}" if round(m, 4) > c else f"{m:.10g}"
 
     def mass_report(self):
         rows, M, mx, my, mz = [], 0.0, 0.0, 0.0, 0.0
@@ -589,7 +594,7 @@ class Module:
             else:
                 todo.setdefault(k, u)
         t0 = time.time()
-        res = checkrun.run(list(todo.values()), self.parts, getattr(self, "workers", None), log=lambda m: print("check:", m, flush=True))
+        res = checkrun.run(list(todo.values()), self.parts + getattr(self, "_stand_ins", []), getattr(self, "workers", None), log=lambda m: print("check:", m, flush=True))
         for u, (r, sec, who, tm) in zip(todo.values(), res):
             got[u["key"]] = ready[u["key"]] = r
             n = {"pair": "pairs_rough" if u["kind"] == "pair" and r[0] == "rough" else "pairs_measured", "part": "parts_checked",
@@ -753,10 +758,9 @@ class Module:
                                                              if c["kind"] == "clearance" else f" {c.get('vol_in3')} in^3"))
             for k, v in self._system_checks().items():
                 out.setdefault(k, []).extend(v)
-            mr = self.mass_report()
             cap = getattr(self, "mass_cap", None)
-            if cap and self._mass_unrounded() > float(cap[0]):
-                out.setdefault("MASS", []).append(f"plain-body mass {self._mass_unrounded():.10g} lb is over the {cap[0]} lb budget")
+            if cap and cap[0] and self._over(cap):
+                out.setdefault("MASS", []).append(f"plain-body mass {self._over(cap)} lb is over the {cap[0]} lb budget")
         finally:
             for p, sh in saved:
                 p.shape = sh
@@ -823,7 +827,7 @@ class Module:
         from . import perf, release
         ts = "2000-01-01T00:00:00"
         manifest, prior, files = {}, {}, []
-        self._steps_written = 0
+        self._steps_written, self._stand_ins = 0, []
         try:
             prior = json.load(open(os.path.join(final, "manifest.json")))
         except (OSError, ValueError):
@@ -845,6 +849,7 @@ class Module:
                 self._steps_written += 1
             manifest[p.full_name] = dict(file=rel, sha1=h)
             files.append((p.pn, rel, [n]))
+        self.no_blank = {}
         for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
             if "sheet_metal" in (p.process or ""):
                 try:
@@ -852,8 +857,9 @@ class Module:
                     os.makedirs(os.path.join(root, "flat"), exist_ok=True)
                     base = os.path.join(root, "flat", _safe(f"{p.pn}_{p.name}"))
                     fl = flat_dxf(p, base + ".dxf")
-                    if not fl.ok or fl.blank is None:
-                        raise ValueError(fl.reason or "no flat blank")
+                    if not fl.ok or fl.blank is None:      # the shape itself has no blank: a finding on the part, not a fault here
+                        self.no_blank[p.pn] = fl.reason or "it has no single flat blank"
+                        continue
                     image = flat_png(p, base + ".png")
                     if not image.ok:
                         raise ValueError(image.reason or "no flat preview")
@@ -884,12 +890,14 @@ class Module:
                 ch.append(s)
             sc = Compound(children=ch); sc.label = self.name + " simple"
             with perf.timed("write simple STEP"):
-                path = os.path.join(root, f"{self.name}_simple.step")
-                export_step(sc, path, unit=Unit.IN, timestamp=ts)
-                expected = [p.simple if p.simple is not None else p.shape for p in self.parts]
-                error = release.read_back(path, expected)
-                if error:
-                    raise release.ReleaseError(f"simple STEP: {error}")
+                export_step(sc, os.path.join(root, f"{self.name}_simple.step"), unit=Unit.IN, timestamp=ts)
+            at = []                               # read back like every other STEP file, against the simplified bodies
+            for n, p in enumerate(self.parts):
+                if p.simple is not None:
+                    q = copy.copy(p); q.shape, q.simple = p.simple, None
+                    self._stand_ins.append(q); n = len(self.parts) + len(self._stand_ins) - 1
+                at.append(n)
+            files.append(("the simple assembly", f"{self.name}_simple.step", at))
         changed = [k for k, v in manifest.items() if old.get(k, {}).get("sha1") != v["sha1"]]
         removed = [k for k in old if k not in manifest]
         self._write_depends(root)
@@ -917,7 +925,10 @@ class Module:
                 qual = self.quality()
         finally:
             cache, self._cache = self._cache, None
-            self._ready = None
+            self._ready, self._stand_ins = None, []
+        for pn, why in self.no_blank.items():     # a bent part with no blank in the release always says so
+            if not any("unfold" in str(x) for x in qual.get(pn, [])):
+                qual.setdefault(pn, []).append(f"SHEET FLAT: no flat blank in this release: {why}")
         try:
             cp = os.path.join(".aigineer_cache", _safe(self.name) + ".json")
             os.makedirs(os.path.dirname(cp), exist_ok=True)

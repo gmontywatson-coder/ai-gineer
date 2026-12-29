@@ -43,8 +43,13 @@ def gate(w, gates, have):
     return out, lack
 
 
+def _r(x):
+    """12 significant digits: 0.1 + 0.2 and 0.3 are the same figure, and "the same" stays the same for every pair compared"""
+    return float(f"{x:.12g}")
+
+
 def better_all_round(a, b, sense):
-    d = [(a.figures[k] - b.figures[k]) * (1 if s == "low" else -1) for k, s in sense.items()]
+    d = [(_r(a.figures[k]) - _r(b.figures[k])) * (1 if s == "low" else -1) for k, s in sense.items()]
     return all(x <= 0 for x in d) and any(x < 0 for x in d)
 
 
@@ -69,7 +74,7 @@ def pick(ways, gates, wants, have, sense=None, worth=None):
             b = next((b for b in left if b is not a and better_all_round(b, a, sense)), None)
             if b:
                 beaten[a.id] = b.id
-    # Only use sense when it covers the complete objective set.
+    # a way that another matches or beats at everything is never chosen, whatever it scores: sense has to hold every figure that wants() counts
     frontier = [(wants(w), w) for w in left if w.id not in beaten]
     if any(not _num(score) for score, w in frontier):
         raise ValueError("missing or nonfinite score")
