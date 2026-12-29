@@ -37,6 +37,9 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Smooth shapes without fighting the fillet kernel: corners rounded in the sketch, swoops swept along a path
   around a keep-out, a fillet planner (inside before outside, big before small, exact cuts last), and a
   smoothness check with a reflection-stripe render.
+- Choosing how to build a thing before detailing it: joints, guides, toothed belts and touching surfaces laid out more than one way
+  and weighed for one builder, with what would turn the choice round (`weigh_up.py`, `riveting.py`, `slides.py`, `syncbelt.py`,
+  `contact.py`, `tally.py`; `references/ways-to-build.md`, `references/contact-surfaces.md`).
 - Claude's 3D Builds as a viewer for any export (parts named, colored and weighed as in the build) and as a
   package-stage sketchpad whose dragged sizes come back into the SPEC (`references/3d-builds.md`).
 - `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,

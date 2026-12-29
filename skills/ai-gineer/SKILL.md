@@ -195,6 +195,8 @@ as the way to hit a want gets built while the want never gets written down.
   estimate marked "est"; put it in OPEN and the report for the user to confirm, or use the SPEC's `extra=`.
 - Real tolerances: each part's process sets its surface tolerance (`PROCESS`), fits come from the SPEC
   or `FITS` with limits in the note, every designed gap must hold at worst case.
+- When a joint, a guide, a drive or a touching surface could be made more than one way, compare the ways before detailing one
+  (`references/ways-to-build.md`, `references/contact-surfaces.md`; `aigineer/weigh_up.py`, `riveting.py`, `slides.py`, `syncbelt.py`, `contact.py`, `tally.py`).
 - Tolerances are a cost (`references/drawings.md`): every `gdt=` callout tighter than the process holds for free
   needs a reason in it (a fit or a stack), or the gate asks why. Made parts that go to a shop get a drawing
   (`drawing(part, path, stacks=...)`): the STEP plus one sheet with material, finish, the default block and only the
