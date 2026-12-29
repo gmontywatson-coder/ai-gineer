@@ -3,7 +3,7 @@ import copy, csv, hashlib, json, math, os, re, shutil, time
 from dataclasses import dataclass, field
 from build123d import Compound, export_step, Unit, CenterOf
 from contextlib import contextmanager
-from . import bounds as _bounds, fingerprint as _fp
+from . import bounds as _bounds, fingerprint as _fp, profiles
 from .standards import MATERIALS, PROCESS, CLEARANCE_MOVING
 
 
@@ -35,7 +35,8 @@ class Part:
                                  # +0.0000/-0.0005 (press 6807)", "4x #10-32 position 0.005 |A|B|"); dfm.py, references/dfm.md
     tool_axes: tuple = ()        # milled parts: cutter directions, e.g. ((0,0,1),) ; default = thinnest axis
     pull: tuple = ()             # die cast / molded parts: draw direction, e.g. (0,0,1)
-    route: str = ""
+    route: str = ""              # how it is really made and why: "laser 6061, ten off" (references/process-select.md); a made
+                                 # part without one is listed for review. A second route only where the choice is open
     role: str = ""               # structure | mechanism | closeout. One body, one role (references/decisions.md).
     why: str = ""                # closeout in metal: the named load a lighter process cannot carry. Empty = rejected.
     load: str = ""               # bearing bores: "outer_rotating" (part turns on a fixed stud: press the bore) or
@@ -46,8 +47,12 @@ class Part:
                                  # While iterating the part stands as its plain shape; the export always draws it.
     smooth: object = False       # a part whose form is meant to flow (swoops, cast or molded skins): True checks it for
                                  # creases, "g2" also for curvature jumps; export draws its reflection-stripe PNG
-    volume: int = 0              # units a year in production (process pick); 0 = robot quantity only              # chosen process per shop: "industry: inj_mold PA66 | frc: sls_pa12 PA12"
-                                 # (references/process-select.md); a made part without one is listed for review
+    volume: int = 0              # units a year in production (process pick); 0 = a one-off or a few
+    component: str = ""          # bought parts and stand-ins: what it is ("motor", "bearing", "servo", "controller")
+
+    def __post_init__(self):
+        from .profiles import resolve
+        self.process = resolve(self.process)         # a name that moved into a profile stops here until the profile is chosen
 
     @property
     def full_name(self):
@@ -965,7 +970,7 @@ class Module:
         except Exception as e:                    # a report about speed never stops an export
             print("performance report skipped:", e)
         # last: what this release holds, file by file. release.verify() checks a folder against it, now and any time later
-        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), parts=manifest, changed_since_last=changed,
+        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), profile=profiles.stamp(), parts=manifest, changed_since_last=changed,
                                                             removed_since_last=removed, files=release.listing(root)))
         return mr, chk, qual, changed
 
@@ -1053,6 +1058,8 @@ def _report(root, mod, mr, chk, changed, removed, qual=None):
                   + ("clear" if ok.get(name) else "BLOCKED") + (f" ({why})" if why else "")]
     if getattr(mod, "interfaces", None):
         L += ["", "Fixed interfaces checked: " + "; ".join(f"{n} ({len(h)} holes in {b})" for n, b, h, _, _ in mod.interfaces)]
+    if profiles.ACTIVE:
+        L += ["", "Fabrication profile: " + profiles.stamp()]
     if getattr(mod, "quality_ok", None):
         L += ["", "Quality flags accepted on purpose:"] + [f"- {k}: {v}" for k, v in mod.quality_ok.items()]
     unsourced = [p.pn for p in mod.parts if (p.process == "bought" or p.kit) and p.mat != "SC" and not p.src.startswith("vendor STEP")]
@@ -1082,6 +1089,7 @@ def _lib_version():
     for fn in sorted(os.listdir(here)):
         if fn.endswith(".py"):
             h.update(open(os.path.join(here, fn), "rb").read())
+    h.update(repr(sorted(profiles.shelf().items())).encode())        # what a profile is and which names moved into it
     return h.hexdigest()[:12]
 
 

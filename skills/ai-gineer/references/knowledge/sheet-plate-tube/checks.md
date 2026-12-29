@@ -19,7 +19,7 @@ edge 2t). These specs split them by process.
 | punch | turret punch | +/-0.005 | new; hole/t by alloy |
 | sheet_metal | laser or punch + press brake | +/-0.010-0.015 bends | exists; add `vendor` lookup |
 | tube_laser | tube laser (box/round tube) | +/-0.005 cut-cut, 0.015 cut-uncut | new |
-| tube_frc | hand or router drilled box tube on the 0.5 grid | +/-0.010 | new; FRC limited shop |
+| tube_grid | hand or router drilled box tube on the 0.5 grid | +/-0.010 | only with the `grid_tube` profile (`../../profiles.md`) |
 | weldment | welded assembly of cut parts | +/-0.030 unless machined after | new; HAZ checks |
 
 Suggested new optional Part fields: `vendor` ("scs", "oshcut", "protolabs", "team"), `bit` (router bit dia, default
@@ -103,10 +103,10 @@ RIVET_EDGE_D = 2.0 ; RIVET_PITCH_D = 3.0
 ```
 [PEM] [POP] [HANSON] [SCS-TAP]
 
-## E. Tube checks (tube_laser, tube_frc)
+## E. Tube checks (tube_laser, and tube_grid with its profile)
 | check | measure | pass | review | fail |
 |---|---|---|---|---|
-| grid | hole centers vs 0.5 in grid from 0.25 at the end (tube_frc) | on grid +/-0.005 | off grid (note why) | |
+| grid | hole centers vs 0.5 in grid from 0.25 at the end (tube_grid) | on grid +/-0.005 | off grid (note why) | |
 | grid_hole | hole dia | 0.196 or 0.201 (#10), 0.159/0.166 (#8) | other | |
 | pocket_end | solid length from tube end or support to first pocket | >= 1.0 | 0.5-1.0 | < 0.5 |
 | pocket_web | web between pockets / around holes | >= max(2 x wall, 0.125); 0.5 around holes | 1-2x wall | < wall |

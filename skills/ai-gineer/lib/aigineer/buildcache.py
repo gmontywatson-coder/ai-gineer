@@ -34,6 +34,7 @@ import copy, functools, hashlib, inspect, json, os, sys, time
 
 from . import fingerprint as _fp
 from . import hardware as _hw
+from . import profiles as _profiles
 
 CACHE_DIR = os.environ.get("AIGINEER_CACHE", ".aigineer_cache")
 STATS = dict(hits=0, built=0, seconds_built=0.0, seconds_loaded=0.0)
@@ -593,7 +594,7 @@ def part_cache(fn=None, *, cache=True, spec=None):
         root_obj = object.__getattribute__(root, "_obj") if isinstance(root, _Tracked) else root
         fid = f"{fn.__module__}.{fn.__qualname__}"
         try:
-            parts = dict(kernel=_fp.SCHEME + _fp.kernel_id(), library=_lib_id(fn), code=_code_hash(fn),
+            parts = dict(kernel=_fp.SCHEME + _fp.kernel_id(), library=_lib_id(fn), code=_code_hash(fn), profile=_profiles.stamp(),
                          arguments=hashlib.sha1((_arg_key(args) + _arg_key(kw)).encode()).hexdigest())
         except _Opaque as e:                           # it reads something with no exact description: never reuse it
             UNCACHEABLE[fid] = str(e)

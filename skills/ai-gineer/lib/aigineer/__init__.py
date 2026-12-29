@@ -2,6 +2,7 @@
 from aigineer import *  gives the helpers, the standards and Module/Part."""
 from .standards import *          # noqa
 from .geom import *               # noqa
+from .profiles import use_profile  # noqa
 from .gears import gear_dims, center_distance, mesh_extra, backlash_from_extra, spur_gear, simple_gear, simple_disk, mesh_phase, involute_outline  # noqa
 from .pulleys import pulley, pulley_dims, belt_space_claim, belt_length, center_for_teeth  # noqa
 from .hardware import screw, stock_length, washer, bearing, hex_shaft, add_bearing, vendor_step  # noqa

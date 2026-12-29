@@ -1,5 +1,5 @@
 """<MODULE> SPEC rev A (<date>). Single source of truth: every part reads its numbers from here.
-Inches, global frame: origin on <main axis> at the floor, z up. Tag every number (doc) (calc) (est)."""
+Inches, global frame: origin on <main axis> at <the floor or the mounting face>, z up. Tag every number (doc) (calc) (est)."""
 import math
 
 # ---- From INTAKE.md (answers before any geometry) ----
@@ -10,10 +10,15 @@ INHERIT = {     # carried over from the prior design: part -> features that must
     # "R-01": ["feature that must remain"],
 }
 LOADS = dict(   # (doc/est) from intake; parts on the load path get sf= from strength.py
-    robot_lb=None, wheel_lb=None, side_lb=None, impact_g=None, motor_stall_inlbf=None, sf_target=2.0,
+    weight_lb=None, working_lbf=None, side_lbf=None, impact_g=None, input_stall_inlbf=None, sf_target=2.0,
 )
+LOAD_CASES = {  # the ways it is really loaded; strength.py and stress.fea run each on the parts it reaches
+    # "clamped": dict(at=(x, y, z), force=(fx, fy, fz), moment=(0, 0, 0), why="how it happens, who says so"),
+}
+QUANTITY = dict(first=1, per_year=0)   # (intake) sets the process of every made part, and volume= on it
+PROFILE = ()     # fabrication profiles this shop works to, e.g. ("grid_tube",). Empty: only the general rules (references/profiles.md)
 VENDOR_STEPS = {  # bought parts with the vendor STEP in <module>/vendor/ (asked for at intake)
-    # "Kraken X60": "vendor/Kraken_X60.step",
+    # "drive motor": "vendor/<file as downloaded>.step",
 }
 
 SERVICE = {      # removal steps that must work: moving parts, path legs (dx, dy, dz) in, parts removed first
@@ -59,11 +64,11 @@ Z = {
 
 # Gears: N, DP, pressure angle, face, material, process
 GEAR = {
-    # "stage2_pinion": dict(N=12, DP=20, pa=14.5, face=0.5, mat="FE", grade="4140 HT", process="bought", vendor="WCP", vpn="..."),
+    # "stage2_pinion": dict(N=12, DP=20, pa=14.5, face=0.5, mat="FE", grade="4140 HT", process="bought", vendor="<maker>", vpn="<part number>"),
 }
 
-# Meshes: mode "running" (extra centre distance, slop fine: wheels, drivetrain) or "precise" (nominal, little
-# slop: shifters, steering), centre distance (calc), backlash target, tooth thinning per gear
+# Meshes: mode "running" (extra centre distance, slop fine: a power path) or "precise" (nominal, little
+# slop: positioning, indexing), centre distance (calc), backlash target, tooth thinning per gear
 MESH = {
     # "M1": dict(gears=("stage2_pinion", "stage2_gear"), mode="running", extra=None, C=(12 + 36) / (2 * 20), thin_each=0.002, backlash=(0.002, 0.008)),
 }

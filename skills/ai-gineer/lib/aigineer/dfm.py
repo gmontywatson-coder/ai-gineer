@@ -761,7 +761,8 @@ def gdt_issues(part, proc):
             and not any(k in " ".join(low) + grade for k in ("mask", "after coat", "after anod", "post-coat")):
         out.append(f"GD&T: {len(fits)} fit or thread callout(s) on a coated part with no mask: say 'mask' (or size "
                    "for coating growth) so anodize or powder doesn't close the fit")
-    if proc in PLATE + ("drill_press", "tube_frc", "tube_laser"):
+    from .sheet import is_tube
+    if proc in PLATE + ("drill_press",) or is_tube(proc):
         cut = [x for x, l in zip(g, low) if any(k in l for k in ("bearing", "dowel", "press", "slip", "bore"))
                and not any(k in l for k in ("ream", "bore on", "bored", "finish", "machin", "mill"))]
         if cut:
@@ -845,8 +846,8 @@ def dfm_issues(part):
         if len(ang) >= DFM["angled_review"]:
             probs.append(REVIEW + f"DFM: features on {len(ang)} directions off the part axes: extra setups or "
                          "5-axis; align them or split the part if you can")
-    from .sheet import sheet_issues, TUBES
-    if proc in PLATE + TUBES:
+    from .sheet import sheet_issues, is_tube
+    if proc in PLATE or is_tube(proc):
         probs += sheet_issues(part, proc)
     if proc in MILLED + TURNED:
         probs += machining_issues(part, proc)

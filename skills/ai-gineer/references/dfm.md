@@ -74,7 +74,7 @@ and how will someone check it?
 
 ## Bearings, shafts, gears, belts [NASA 4.3 to 4.7, 5.1.5]
 - Every bearing is retained: press fit, a screw head or washer over the race, or a shaft shoulder / ring.
-  Loctite 648 can hold a bearing in a bore. Swerve azimuth bearings carry the robot weight as thrust: use a
+  Loctite 648 can hold a bearing in a bore. A slewing bearing carries the weight above it as thrust: use a
   four-point (X), angular contact or tapered bearing for combined load.
 - At most 2 bearings per shaft. Shoulder the hex down to round (ThunderHex) at the bearing so it stops axially;
   retaining-ring grooves (McMaster sizes) just outside the outer part and the inner bearing; add 0.01 to each shaft

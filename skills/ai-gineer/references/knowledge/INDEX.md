@@ -1,7 +1,8 @@
 # Design and manufacturing knowledge (load on demand)
 
 Read only the file the part needs, never all of them. Each area has `rules.md` (the rules, with source tags),
-`checks.md` (the check specs the gate follows), `selection.md` (when to pick it, FRC shop and industry routes) and
+`checks.md` (the check specs the gate follows), `selection.md` (when to pick it, for a small shop and at volume; where a table says FRC shop, read a small shop with a
+router, a drill press and printers) and
 `sources.md` (the public pages behind the tags). Numbers marked (est) or (gen) are estimates: keep them marked.
 
 The order of work for every part, before any of these files, is `references/decisions.md`: question the
@@ -15,8 +16,8 @@ not invented. These files say how to make the part that survived.
 | Additive: FDM, CF, SLA, SLS, MJF, LPBF, binder jet, metal FFF, continuous fiber | additive-and-selection/ | merged | `printed.printed_issues` (`PRINT`) |
 | Casting, molding, forming: injection and printed molds, urethane, sand, printed sand, investment, permanent mold, MIM, forging, powder metal, extrusion | cast-mold-form/ | merged | `dfm.pull_issues` (`PULL`, `MOLD`, `MOLD_RESIN`, `PERM_DRAFT`); die cast stays `dfm.cast_issues` |
 | Machining: mill, 3+2, lathe, mill-turn, Swiss, manual mill and lathe, drill press, holes, threads, fits, GD&T | machining/ | merged | `dfm.machining_issues` (`MACH`, `TOOL_R`), `dfm.gdt_issues`, `standards.FIT_BANDS` |
-| Design and elements: industrial design, bearings, fasteners, gears, belts, chain, keys, seals, springs, service access, FRC COTS | design-and-elements/ | merged | `dfm.element_issues`; fit bands in `standards.FIT_BANDS` |
-| Sheet, plate and tube: fiber and CO2 laser, waterjet, plasma, router, punch, brake, tube, welds, hardware, finish | sheet-plate-tube/ | merged | `sheet.sheet_issues` and `sheetflat.flat_issues` (unfolds bent parts; `PLATE_CUT`, `SHEET_VENDOR`, `BEND_ALLOY`, `TUBE`; tables `LASER_TOL`, `SLOT_TAB_CLEAR`, `RELIEF`, `WELD`, `FINISH`) |
+| Design and elements: industrial design, bearings, fasteners, gears, belts, chain, keys, seals, springs, service access, robot-shop stock parts | design-and-elements/ | merged | `dfm.element_issues`; fit bands in `standards.FIT_BANDS` |
+| Sheet, plate and tube: fiber and CO2 laser, waterjet, plasma, router, punch, brake, tube, welds, hardware, finish | sheet-plate-tube/ | merged | `sheet.sheet_issues` and `sheetflat.flat_issues` (unfolds bent parts; `PLATE_CUT`, `SHEET_VENDOR`, `BEND_ALLOY`; tables `LASER_TOL`, `SLOT_TAB_CLEAR`, `RELIEF`, `WELD`, `FINISH`) |
 
 ## Checks the gate runs now
 - Role and mass (Dec 20, `quality.role_issues`, `parts.py`): a made part with no `role=` is a review, and a fail on a heavy-metal process. A closeout in heavy metal with no `why=` fails. A structure with no `sf=` and no `governor` in the note is a review. A shell process filling more than about 45% of its bounding box is a review. A structure with safety factor above 4 is a review. A barrier function traced only to heavy metal fails. A redesigned part heavier than about 130% of the reference is a review; lighter with no `sf=` is a review, not a reason to put the mass back.
@@ -34,12 +35,12 @@ not invented. These files say how to make the part that survived.
   small holes and pins, sideways holes, closed cavities, build volume, tolerance vs printed band.
 - Elements: set-screw-only torque path, split lock washers, missing finish, washers on magnesium, spur gear undercut
   (review under 17 teeth unless the note says shift or undercut ok).
-- Sheet, plate and tube (by process: laser, laser_co2, waterjet, plasma, router, punch, sheet_metal, tube_frc):
+- Sheet, plate and tube (by process: laser, laser_co2, waterjet, plasma, router, punch, sheet_metal, tube_laser):
   smallest clean hole by thickness and absolute floor (the old "hole >= t" now applies to punch only), hole to edge
   (fail under the process minimum, review under 2 t), router inside radius from the bit (`bit 0.xxx` in the note,
   default 1/8), thickness past what the process cuts, PC or PVC on a laser, aluminum on plasma, bent 6061-T6 under
   R 6 t, 6061 or 7075 sent to SendCutSend for bending, 7075 bends, SendCutSend bend radius and thickness by
-  `vendor=`, box tube holes on the 0.5 grid and #10 or #8 sizes.
+  `vendor=`. With the `grid_tube` profile in force: box tube holes on the 0.5 grid and #10 or #8 sizes (`../profiles.md`).
 - Process vs volume: `volume=` (units a year) outside a process's economic band.
 
 ## Spec only for now (Claude applies these from checks.md while designing; not automated yet)

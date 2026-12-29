@@ -1,6 +1,6 @@
 # Choosing how to build it
 
-Read this when a part of the design could honestly be made two ways: a joint, a guide, a drive, a bearing seat, a panel. `weigh_up.py` holds the comparison; `riveting.py`, `slides.py`, `syncbelt.py` and `tally.py` do the sums.
+Read this when a part of the design could honestly be made two ways: a joint, a guide, a drive, a bearing seat, a panel. `weigh_up.py` holds the comparison; `riveting.py`, `slides.py`, `syncbelt.py` and `tally.py` do the sums (prices and hours come from a fabrication profile: `profiles.md`).
 
 ## Before comparing
 Write what the interface has to do: loads both ways, how far it may be off, how often it comes apart, who builds it with what, by when. Then list the ways: the one you would buy, one you would make, the plainest one, and one aimed at whatever fails first. If a way changes nothing but how it looks, it is not a way.

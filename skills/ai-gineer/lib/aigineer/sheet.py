@@ -3,6 +3,8 @@ the research; values the research lists to verify stay as they are, marked in it
 import math
 from build123d import GeomType, Vector
 
+from .standards import PROCESS
+
 # sheet/plate/tube data for dfm.py (inches). Ratios are x t unless marked abs.
 PLATE_CUT = {
     "laser":     dict(hole_min_t=0.3, hole_rec_t=0.5, hole_abs=0.020, bridge_min_t=0.35, bridge_rec_t=0.5,
@@ -29,13 +31,16 @@ SHEET_VENDOR = {"scs": {"5052": {0.040: (0.45, 0.024, 0.255, 0.472), 0.063: (0.4
 BEND_ALLOY = {"5052": 1.0, "mild": 1.0, "304": 1.0, "6061-T6": 6.0, "6061-T4": 2.0, "7075": None}  # min r/t
 BEND_KEEPOUT = dict(hole_t=2.5, slot_t=4.0, fail_t=2.0)       # x t, plus r
 RELIEF = dict(w_min=0.030, w_t=1.0, depth_extra=0.020)        # depth = r + t + extra
-TUBE = dict(grid=0.5, first=0.25, holes=(0.196, 0.201, 0.159, 0.166), pocket_end=1.0, pocket_end_fail=0.5,
-            pocket_web_wall=2.0, pocket_web_abs=0.125, hole_ring=0.5, tele_overlap=(0.20, 0.25))
+TUBE = dict(pocket_end=1.0, pocket_end_fail=0.5, pocket_web_wall=2.0, pocket_web_abs=0.125, hole_ring=0.5, tele_overlap=(0.20, 0.25))
 WELD = dict(haz=1.0, haz_fail=0.5, ksi_6061_welded=24.0)
 FINISH = {"ano2": 0.0009, "ano3": 0.002, "powder": 0.005, "chem": 0.0}  # max growth per side
 
 CUT = tuple(PLATE_CUT)                                  # laser, laser_co2, waterjet, plasma, router, punch
-TUBES = ("tube_laser", "tube_frc")
+TUBES = ("tube_laser",)                                 # and any process whose row says family="tube" (is_tube)
+
+
+def is_tube(proc):
+    return proc in TUBES or PROCESS.get(proc, {}).get("family") == "tube"
 
 
 def _alloy(part):
@@ -213,13 +218,14 @@ def sheet_issues(part, proc):
     if proc == "sheet_metal":
         from .sheetflat import flat_issues
         out += flat_issues(part)
-    if proc == "tube_frc":
-        out += tube_issues(part)
+    if PROCESS.get(proc, {}).get("grid"):
+        out += tube_issues(part, proc, PROCESS[proc]["grid"])
     return out
 
 
-def tube_issues(part):
-    """FRC box tube on the 0.5 grid (TUBE): holes on the grid from 0.25 at the end, #10 or #8 sizes."""
+def tube_issues(part, proc, grid):
+    """Tube drilled to a shop's grid: hole stations on the pitch from the first one, in the drill sizes that shop keeps.
+    grid: the row a fabrication profile gives the process (profiles.py): pitch, first, off (how far off counts), holes."""
     from .quality import REVIEW
     from .dfm import _cyl
     shape = part.shape
@@ -241,16 +247,16 @@ def tube_issues(part):
         if key in seen:
             continue
         seen.add(key)
-        k = (pos - TUBE["first"]) / TUBE["grid"]
-        if abs(k - round(k)) * TUBE["grid"] > 0.005:
+        k = (pos - grid["first"]) / grid["pitch"]
+        if abs(k - round(k)) * grid["pitch"] > grid["off"]:
             off.append(pos)
-        if not any(abs(2 * r - h) < 0.003 for h in TUBE["holes"]):
+        if not any(abs(2 * r - h) < 0.003 for d in grid["holes"].values() for h in d):
             odd.append(2 * r)
     out = []
     if off:
-        out.append(REVIEW + f"DFM tube_frc: {len(off)} hole station(s) off the 0.5 grid (e.g. {off[0]:.3f} from the end; "
-                   "grid is 0.25, 0.75, ...): fine if on purpose, say why")
+        out.append(REVIEW + f"DFM {proc}: {len(off)} hole station(s) off the {grid['pitch']:g} grid (e.g. {off[0]:.3f} from the end; "
+                   f"grid is {grid['first']:g}, {grid['first'] + grid['pitch']:g}, ...): fine if on purpose, say why")
     if odd:
-        out.append(REVIEW + f"DFM tube_frc: hole size {sorted(set(round(d, 3) for d in odd))[0]:.3f} isn't #10 "
-                   "(0.196/0.201) or #8 (0.159/0.166): needs another drill")
+        out.append(REVIEW + f"DFM {proc}: hole size {sorted(set(round(d, 3) for d in odd))[0]:.3f} isn't "
+                   + " or ".join(f"{n} ({'/'.join(f'{h:.3f}' for h in d)})" for n, d in grid["holes"].items()) + ": needs another drill")
     return out

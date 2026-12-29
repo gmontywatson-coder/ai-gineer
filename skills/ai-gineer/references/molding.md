@@ -9,7 +9,7 @@ differ, the knowledge file wins. Known gaps (unknown, ask the resin maker or a q
 POM, PA and PP; tool costs for MIM, powder metal and forging.
 
 ## When molding is the right call
-- Quantity: a steel or aluminum tool pays back from hundreds to thousands of parts. For one robot, print it (SLS PA12,
+- Quantity: a steel or aluminum tool pays back from hundreds to thousands of parts. For a one-off, print it (SLS PA12,
   FDM) or machine it, but you can still shape it like a molded part so the design scales (for example 2,000 units a year).
 - Shapes: thin-walled housings, covers, fans, clips, gears under light load, cable strain reliefs, knobs, triggers.
 - Not for: bearing seats that carry real load without an insert, parts that need +/-0.001, parts thicker than about

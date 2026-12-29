@@ -1,6 +1,6 @@
-"""Catalog standards for mechanism CAD (FRC and product). Every number is tagged (doc) from a vendor page or
+"""Catalog standards for mechanical CAD. Every number is tagged (doc) from a vendor page or
 standard, (calc) computed, or (est) recalled or assumed. Inches, pounds, in-lbf throughout.
-Edit this file to change a team convention; parts read from it, never from memory."""
+Parts read from it, never from memory. What belongs to one kind of shop is in a fabrication profile (profiles.py)."""
 
 # ---------------------------------------------------------------------------------------------
 # Material suffix codes. Every part name ends in _<CODE>. density lb/in^3.
@@ -41,8 +41,8 @@ PROCESS = {
     "cnc_lathe": dict(tol=0.005, tol_premium=0.001, inside_r=0.016, note="shafts, hubs, studs; 1/64 insert nose, relief grooves"),
     "mill_turn": dict(tol=0.005, tol_premium=0.001, inside_r=0.016, note="lathe with live tools: cross holes and flats in one op"),
     "swiss":     dict(tol=0.002, tol_premium=0.0005, inside_r=0.008, note="long thin turned parts under 1.25 dia"),
-    "manual_mill": dict(tol=0.005, inside_r=0.125, note="student shop Bridgeport: square stock, few setups, holes on a DRO"),
-    "manual_lathe": dict(tol=0.002, inside_r=0.016, note="student shop lathe: spacers, shafts, simple hubs"),
+    "manual_mill": dict(tol=0.005, inside_r=0.125, note="knee mill: square stock, few setups, holes on a DRO"),
+    "manual_lathe": dict(tol=0.002, inside_r=0.016, note="engine lathe: spacers, shafts, simple hubs"),
     "drill_press": dict(tol=0.010, note="COTS tube or plate with drilled holes on a punched layout"),
     "waterjet":  dict(tol=0.005, inside_r=0.030, min_hole=0.125, note="bearing bores finish-bored on a mill"),
     "router":    dict(tol=0.005, inside_r=0.0625, note="CNC router (1/8 bit), aluminum plate and polycarb"),
@@ -83,7 +83,6 @@ PROCESS = {
     "plasma":    dict(tol=0.010, inside_r=0.06, note="steel plate; HD +/-0.010, air +/-0.030; drill precise holes"),
     "punch":     dict(tol=0.005, inside_r=0.0, note="turret punch: hole >= t (Al 0.75t, SS 2t), sheet to 0.25"),
     "tube_laser": dict(tol=0.005, note="tube laser: through cuts only, hole >= wall; +/-0.015 cut to uncut face"),
-    "tube_frc":  dict(tol=0.010, note="box tube drilled on the 0.5 grid from 0.25 at the end; #10 0.196/0.201"),
     "weldment":  dict(tol=0.030, note="welded frame: machine fits after; 6061 weld zone about 24 ksi tensile"),
     "laser":     dict(tol=0.005, inside_r=0.010, note="cuts on the line: holes oversize; ream fits (NASA RAP 2.1)"),
     "bought":    dict(tol=None, note="vendor part"),
@@ -124,7 +123,7 @@ BEARINGS = {
     "R8-2RS":    (0.500, 1.125, 0.3125, None, None, "Fast Eddy Bearings", "R8-2RS", "doc"),
     "6800-2RS":  (10 / 25.4, 19 / 25.4, 5 / 25.4, None, None, "Fast Eddy Bearings", "6800-2RS", "doc"),
     "61804-2RS": (20 / 25.4, 32 / 25.4, 7 / 25.4, None, None, "VXB", "61804-2RS", "doc"),
-    # WCP 1/2 rounded hex (ThunderHex 13.75 mm) flanged: 1.000 OD x 0.281 wide (doc friend's prompt / WCP-2058)
+    # WCP 1/2 rounded hex (ThunderHex 13.75 mm) flanged: 1.000 OD x 0.281 wide (est, maker's page not checked)
     "WCP-2058":  (13.75 / 25.4, 1.000, 0.281, 1.125, 0.0625, "West Coast Products", "WCP-2058 (verify flange)", "est"),
 }
 # Fit bands (est, ABMA/ISO normal class recalled; confirm per bearing). inches on diameter vs nominal.
@@ -164,7 +163,7 @@ BELTS = {
 }
 PULLEY_RULES = dict(flange_w=3 / 25.4, flange_over_od=3 / 25.4, flange_chamfer=2 / 25.4,
                     clear_between_flanges={"HTD5-15": 16 / 25.4, "HTD5-9": 10 / 25.4, "GT2-3-9": 10 / 25.4},
-                    deboss_depth=0.020, tag="team rule (friend's prompt, Dec 2026)")
+                    deboss_depth=0.020, tag="house rule (est)")
 
 # ---------------------------------------------------------------------------------------------
 # Gears (doc WCP / AGMA full depth).

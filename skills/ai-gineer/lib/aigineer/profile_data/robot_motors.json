@@ -1,0 +1,8 @@
+{
+ "name": "robot_motors",
+ "revision": 1,
+ "about": "Product names a competition robot shop uses for motors and servos, so a part named after one is held to the vendor STEP even when it doesn't say motor.",
+ "component_words": {
+  "motor": ["kraken", "falcon", "neo", "nano", "swyft"]
+ }
+}

@@ -90,7 +90,7 @@ hub = rev_profile(IX, IY, [(RRIB, ZH0), (RHUB - 0.01, ZH0), (RHUB, ZH0 + 0.01), 
 hub = hub - cyl(IX, IY, RO6, ZA0 - 0.01, ZA1) - cyl(IX, IY, RO6, ZB0b, ZB1b + 0.01)
 idler = blank + web + hub
 m.add(Part("C-06", "Idler 58T 32DP", "AL", "wire_edm + cnc_lathe", idler, group="idler", role="mechanism",
-           route="industry: hobbed 7075 blank from bar | frc: wire_edm + cnc_lathe AL (vendor)", grade="7075-T6 hard anodise",
+           route="wire_edm + cnc_lathe 7075 at a vendor, a few off", grade="7075-T6 hard anodise",
            note=(f"Teeth thinned {THIN} at the pitch circle. 6800 seats {F_H['seat'][0]:.5f}-{F_H['seat'][1]:.5f} ({F_H['basis']}), "
                  f"both from one setup, coaxial 0.0005; rib faces 0.040 +/-0.001. Hard anodise after sizing: mask the seats."),
            allow=("C-11a", "C-11b", "C-11a-ring", "C-11b-ring"), drive="idler (free on 2x 6800-2RS)",
@@ -116,18 +116,18 @@ stud = rev_profile(IX, IY, [(0, ZH0 - 0.25), (0.27, ZH0 - 0.25), (0.27, ZH0 - 0.
                             (RS, ZH0), (RS, ZH1 - 0.004), (RS - 0.01, ZH1 + 0.006 - 0.01), (0, ZH1 - 0.004)])
 stud = stud - cyl(IX, IY, SCREWS["#4-40"]["tap"] / 2, ZH1 - 0.30, ZH1 + 0.01)
 m.add(Part("C-12", "Idler stud 10 mm (stand-in)", "FE", "cnc_lathe", stud, group="fixed", role="structure",
-           route="industry: cnc_lathe 4140 | frc: cnc_lathe 4140 (same)", grade="4140 HT",
+           route="cnc_lathe 4140", grade="4140 HT",
            gdt=("A: shoulder face", "B: 10 mm seat g6 (0.3931-0.3935), runout 0.0005 to A"),
            note="governor: fit (10 mm g6 bearing seat, catalog bore). Stand-in only: the real stud belongs to the housing. Shoulder 0.235 r under the lower inner race; #4-40 tapped 0.30 (#43 drill).",
            allow=("C-11a-in", "C-11b-in", "C-12a", "C-12b", "C-12c")))
 m.add(Part("C-12a", "Inner race spacer 0.040", "FE", "cnc_lathe", washer(IX, IY, 0.235, RS + 0.001, ZA1, ZB0b), group="fixed", role="structure",
-           route="industry: stamped shim | frc: cnc_lathe or COTS shim",
+           route="cnc_lathe, or a bought shim",
            grade="4140 HT ground faces", note="governor: fit (length = rib width). length 0.0400 +0/-0.0005 = rib width: the clamp loads the inner races only",
            allow=("C-11a-in", "C-11b-in", "C-12")))
 m.add(Part("C-12b", "Clamp washer 0.47 OD x 0.03", "FE", "cnc_lathe",
            washer(IX, IY, 0.235, SCREWS["#4-40"]["close"] / 2, ZH1, ZH1 + 0.03), group="fixed", grade="alloy steel",
            role="structure", note="governor: catalog size (#4-40 clamp washer)",
-           route="industry: stamped | frc: COTS washer or lathe",
+           route="cnc_lathe, or a bought washer",
            allow=("C-11b-in", "C-12", "C-12c")))
 L, eng = stock_length(0.03, "#4-40", into="fe")
 m.add(Part("C-12c", f"Screw #4-40 x {L} BHCS", "FE", "bought", screw(IX, IY, ZH1 + 0.03, "#4-40", L), group="fixed",

@@ -1,0 +1,72 @@
+{
+ "name": "grid_tube",
+ "revision": 1,
+ "about": "Box tube cut to length and drilled on a half inch grid, in a small shop with a saw, a drill press, a router and printers, that orders its sheet parts.",
+ "process": {
+  "tube_grid": {
+   "tol": 0.01,
+   "family": "tube",
+   "note": "box tube drilled on the 0.5 grid from 0.25 at the end; #10 0.196/0.201",
+   "grid": {"pitch": 0.5, "first": 0.25, "off": 0.005, "holes": {"#10": [0.196, 0.201], "#8": [0.159, 0.166]}}
+  }
+ },
+ "was": {
+  "tube_frc": "tube_grid"
+ },
+ "rates": {
+  "source": "Every rate is an estimate for that shop, except the tube prices a foot, read on the maker's page 2026-12-29. A part is priced as ordered in the tens: dollars, and dollars a pound on top; one published example is 3.29 each for ten 3.6 x 2.5 x 3/16 plates. Hands-on time for a milled part is loading, turning over, deburring and tapping. The sheet vendor prints 2 to 4 days for cutting, 1 to 2 more to bend, 2 to 7 for milling.",
+  "foot": {
+   "2 x 1 x 0.0625": 6.38,
+   "2 x 1 x 0.125": 14.3,
+   "1 x 1 x 1/16": 5.36,
+   "1 x 1 x 1/8": 8.17,
+   "1-1/2 x 1-1/2 x 1/8": 11.0
+  },
+  "foot_other": 5.36,
+  "by_foot": {
+   "tube_grid": "tube x ([\\d.]+)"
+  },
+  "cut": {
+   "laser": [3.0, 9.0],
+   "sheet_metal": [9.0, 14.0],
+   "cnc": [22.0, 30.0],
+   "tube_grid": [0.0, 0.0],
+   "fdm": [0.3, 14.0]
+  },
+  "cut_other": [5.0, 10.0],
+  "bought": [["pulley", 13.99], ["idler", 14.0], ["belt, 5m", 22.0], ["chain,", 9.0], ["rope,", 2.0], ["sprocket", 12.0], ["gear,", 24.0], ["pinion", 16.0], ["collar", 6.0], ["shaft,", 14.0], ["bearing", 2.0], ["shoulder screw", 2.2], ["eye bolt", 1.8], ["standoff", 1.6], ["cross rod", 3.0], ["dowel", 0.4], ["rivet, ", 0.15], ["pad", 0.4], ["shim", 1.0], ["screw", 0.45], ["bolt", 0.45], ["washer", 0.1], ["", 1.0]],
+  "hours": {
+   "tube_grid": [0.35, 0.02],
+   "laser": [0.1, 0.0],
+   "sheet_metal": [0.15, 0.0],
+   "cnc": [0.45, 0.0],
+   "fdm": [0.12, 0.0]
+  },
+  "hours_other": 0.2,
+  "setup": {
+   "cnc": 2.0,
+   "laser": 0.5,
+   "sheet_metal": 0.3,
+   "fdm": 0.2,
+   "tube_grid": 0.5
+  },
+  "setup_other": 0.3,
+  "put_on": [["rivet, ", 0.025], ["screw", 0.02], ["bolt", 0.02], ["bearing", 0.03], ["eye bolt", 0.05], ["", 0.02]],
+  "needs": {
+   "cnc": "router or mill",
+   "laser": "sheet vendor",
+   "sheet_metal": "sheet vendor",
+   "fdm": "printer",
+   "tube_grid": "saw and drill"
+  },
+  "days": {
+   "cnc": 7,
+   "laser": 4,
+   "sheet_metal": 6,
+   "fdm": 2,
+   "tube_grid": 1,
+   "bought": 5
+  },
+  "days_other": 5
+ }
+}

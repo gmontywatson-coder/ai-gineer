@@ -79,4 +79,4 @@ These are the moves that make a part look designed. Each is cheap at a vendor an
 4. Does a feature need better than the process tolerance? -> add a machining op on that feature only, note it in gdt.
 5. How does it join? -> table 3. Weld only if the bores are > 1 in away or machined after.
 6. Finish? -> table in rules.md section 6; size fits for growth.
-7. Limited shop? -> swap in the right column of table 4 and re-run checks with process router or tube_frc.
+7. Limited shop? -> swap in the right column of table 4 and re-run checks with process router, or tube_grid if the shop drills to that grid (`../../profiles.md`).

@@ -24,7 +24,7 @@ list says, or a better option exists, put it in your report as a new challenge w
   session was given that project. Do not read `references/lessons.md` for rules, and do not invent choices
   the constraint file does not have. Read `references/molding.md` for molded parts, `references/good-parts.md` for
   shape habits, and only the `references/knowledge/` file a part needs (INDEX.md). Give every made part
-  `role=` (`structure`, `mechanism`, or `closeout`), `route="industry: ... | frc: ..."`, and on a structure
+  `role=` (`structure`, `mechanism`, or `closeout`), `route="<process> <material>, <why>"` (the route it will really be made by), and on a structure
   a `governor:` in the note. A closeout is its own body on the lightest process that meets the barrier, not
   a wall grown off the structure. Make every part for its process (inside
   corner radii along the cutter, draft, even walls, fillets and no undercuts on die castings, features on the main axes) and give locating parts

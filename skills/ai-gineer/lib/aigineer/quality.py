@@ -31,7 +31,7 @@ MIN_WALL = {"lpbf_ti": 0.016, "sls_pa12": 0.024, "fdm": 0.020, "die_cast": 0.015
             "cnc_lathe": 0.030, "waterjet": 0.060, "wire_edm": 0.015, "router": 0.060, "sheet_metal": 0.030, "laser": 0.040, "bought": 0.0,
             "printed_mold": 0.020, "urethane_cast": 0.020, "sand_cast": 0.080, "sand_print": 0.080,
             "investment_cast": 0.025, "perm_mold": 0.090, "mim": 0.030, "forged": 0.10, "pm_sinter": 0.050}
-VENDOR_WORDS = ("motor", "servo", "kraken", "falcon", "neo", "nano", "swyft", "bearing", "wheel", "encoder")
+VENDOR_WORDS = ("motor", "servo", "bearing", "wheel", "encoder")      # a profile may add product names (profiles.words)
 ROTATING_WORDS = ("gear", "pulley", "sprocket", "wheel", "pinion", "crown", "bevel", "worm", "idler")
 ROLES = ("structure", "mechanism", "closeout")
 HEAVY = {"die_cast", "sand_cast", "sand_print", "perm_mold", "investment_cast", "forged",
@@ -51,7 +51,26 @@ TOOTH_WORDS = ROTATING_WORDS + ("rack", "ratchet", "pawl", "spline", "dog", "det
                                 "teeth")
 PCB_PROCS = ("pcb_fab", "pcb")
 PCB_MATS = ("FR4",)
-CUT_PROCS = ("laser", "laser_co2", "waterjet", "plasma", "router", "punch", "sheet_metal", "tube_laser", "tube_frc")
+CUT_PROCS = ("laser", "laser_co2", "waterjet", "plasma", "router", "punch", "sheet_metal", "tube_laser")      # and any tube process a profile brings (sheet.is_tube)
+
+
+def process_issues(part):
+    """A process the library has no row for gets none of that process's checks: say so, never pass it over."""
+    from .standards import PROCESS
+    from . import profiles
+    if part.process == "bought" or part.kit or part.internal or part.mat == "SC":
+        return []
+    first = (part.process or "").split("+")[0].strip()
+    lost = next((p for p in map(str.strip, (part.process or "").split("+")) if p not in PROCESS and profiles.needs(p)), "")
+    if lost:
+        return [f"PROCESS: '{lost}' belongs to the fabrication profile '{profiles.needs(lost)}', which isn't in force: its "
+                f"checks did not run. Call use_profile('{profiles.needs(lost)}') or name another process"]
+    from .dfm import MILLED, TURNED
+    from .printed import PRINTED
+    if first in PROCESS or first in MIN_WALL or first in HEAVY or first in PCB_PROCS + CUT_PROCS or first in tuple(MILLED) + tuple(TURNED) + tuple(PRINTED):
+        return []
+    return [REVIEW + f"PROCESS: the library has no rules for '{first or 'no process given'}': only the checks every part gets were run. "
+            "Name one of standards.PROCESS, or say how this one was checked"]
 
 
 def is_toothed(part):
@@ -216,16 +235,22 @@ def part_issues(part):
                      "integral with shaft, or 'idler' for a free gear)")
     if part.process != "bought" and not part.kit and part.mat != "SC" and not part.internal \
             and not getattr(part, "route", ""):
-        probs.append(REVIEW + "no process route: say route='industry: <process> <mat> | frc: <process> <mat>' "
+        probs.append(REVIEW + "no process route: say route='<process> <material>, <why it suits the quantity and the shop>' "
                      "(references/process-select.md) and shape the part for the process it is built for")
     src = getattr(part, "src", "") or ""
     if (part.process == "bought" or part.kit) and part.mat != "SC":
         if not (src.startswith("vendor STEP") or src.startswith("catalog")):
             probs.append("bought part without a real source: give src='vendor STEP <file>' or "
                          "'catalog <vendor> <PN> <link>'; ask the user for the STEP")
-    if any(k in (part.name + " " + part.note).lower() for k in VENDOR_WORDS) and "envelope" in \
-            (part.name + " " + part.note).lower() and not src.startswith("vendor STEP"):
-        probs.append("estimated envelope stands in for a motor/servo/bearing/wheel: ask the user for the vendor STEP")
+    text = (part.name + " " + part.note).lower()
+    if "envelope" in text and not src.startswith("vendor STEP"):
+        from .profiles import words
+        what = getattr(part, "component", "") or next((k for k in VENDOR_WORDS + words("motor") if k in text), "")
+        if what:
+            probs.append("estimated envelope stands in for a motor/servo/bearing/wheel: ask the user for the vendor STEP")
+        elif part.process == "bought" or part.kit or part.mat == "SC":
+            probs.append(REVIEW + "estimated envelope: say what it stands for with component= ('motor', 'bearing', "
+                         "'controller' ...), and ask the user for the vendor STEP where a fit or a clearance hangs on it")
     if src.startswith("vendor STEP"):
         from .hardware import VENDOR_VOL
         fn = src[len("vendor STEP"):].strip().split()[0] if src[len("vendor STEP"):].strip() else ""
@@ -233,6 +258,7 @@ def part_issues(part):
         if base in VENDOR_VOL and abs(part.shape.volume - VENDOR_VOL[base]) > 1e-3 * max(VENDOR_VOL[base], 1e-6):
             probs.append(f"vendor part changed from the STEP as supplied (volume {part.shape.volume:.4f} vs "
                          f"{VENDOR_VOL[base]:.4f}): never cut or modify a bought part (motor shafts stay as made)")
+    probs += process_issues(part)
     from .dfm import dfm_issues
     probs += dfm_issues(part)
     probs += role_issues(part)
@@ -274,7 +300,8 @@ def form_issues(part):
     toothed = is_toothed(part)
     machined = any(p in ("cnc_mill", "cnc", "router", "cnc_mill_5ax", "cnc_mill_3p2", "manual_mill", "cnc_lathe",
                          "mill_turn", "swiss", "manual_lathe") for p in _procs(part))
-    cut = all(p in CUT_PROCS for p in _procs(part))
+    from .sheet import is_tube
+    cut = all(p in CUT_PROCS or is_tube(p) for p in _procs(part))
     thin_ax = None
     if cut:
         bb = part.shape.bounding_box()

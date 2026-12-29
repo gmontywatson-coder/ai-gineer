@@ -5,7 +5,7 @@ check workers, so they judge by the same rules as the process that asked, and in
 made under other rules is not used."""
 import hashlib, importlib
 
-MODULES = ("standards", "quality", "dfm", "printed", "sheet", "sheetflat", "shapes", "nearby", "checkrun")
+MODULES = ("standards", "profiles", "quality", "dfm", "printed", "sheet", "sheetflat", "shapes", "nearby", "checkrun")
 NOT_RULES = {"STATS", "MIN_PARALLEL_SECONDS", "WORKER_MEM_GB", "SPLIT_SECONDS"}      # they change the time taken, not the answer
 SCREEN_ONLY = "nearby"               # limits of the mesh screen: a full check never uses them
 

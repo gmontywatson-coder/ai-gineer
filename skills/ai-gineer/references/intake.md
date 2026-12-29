@@ -90,11 +90,11 @@ of a cleverer part.
 4. **Bought parts.** Motors, servos, bearings, wheels, belts, encoders by part number. Can you send the
    vendor STEPs for anything that mates (motor face and shaft, servo body and horn, wheel hub)? Bearings
    must be real catalog parts. No vendor is assumed.
-5. **Loads.** Robot weight, wheel load, motor stall torque, side and impact loads, and the safety factor
+5. **Loads.** The weight it carries, the working load and where it acts, driving torque at stall, side and impact loads, and the safety factor
    you want (under 1 always fails; 1 to 2 gets flagged for your call). These become LOADS and set every load-path part.
    Also how long it must run (hours at what speed, for bearings and wear) and which results have a real band
    (backlash, end float, a gap that must stay open), since those set the stack-ups and so the tolerances.
-6. **How it's made.** For each part type, two routes: the industry route at the real volume, and the shop route for what can be made now. Which shop and machines, which quantities. The process follows the role (`references/process-select.md`). A barrier takes the lightest process that meets it. A preferred alloy or a preferred shop is a constraint, or it is not decided.
+6. **How it's made.** For each part type: how many, by when, and which shop or vendor with which machines. That gives one route each; ask about a second only where the choice is open. Whether the shop has a standard of its own (a drilling grid, prices): that picks a fabrication profile (`references/profiles.md`). The process follows the role (`references/process-select.md`). A barrier takes the lightest process that meets it. A preferred alloy or a preferred shop is a constraint, or it is not decided.
 7. **Packaging.** Top height, footprint, mass budget, mounting interface, and what it must clear.
    Mass is a requirement. Default: report mass against the budget; heavier than the reference needs a new requirement.
 8. **Meshes.** Running (extra centre distance, slop is fine) or precise (low slop), mesh by mesh.

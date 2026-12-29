@@ -1,6 +1,6 @@
 ---
 name: ai-gineer
-description: Use when someone asks Claude to CAD, model, detail, check or update a part, mechanism or module (gearbox, swerve module, pulley, gear, plate, shaft, housing) for Onshape. Builds it spec-first in build123d in one global frame, checks clearances at nominal and worst case, looks at previews, and drops named STEP files into the module's Onshape source document so the team keeps Onshape's versions, comments and derived parts.
+description: Use when someone asks Claude to CAD, model, detail, check or update a part, mechanism or module (gearbox, fixture, enclosure, pulley, gear, plate, shaft, housing) for Onshape. Builds it spec-first in build123d in one global frame, checks clearances at nominal and worst case, looks at previews, and drops named STEP files into the module's Onshape source document so the team keeps Onshape's versions, comments and derived parts.
 ---
 
 # AI-gineer workflow
@@ -76,7 +76,7 @@ as the way to hit a want gets built while the want never gets written down.
 ## 3. Freeze the numbers (SPEC)
 - One SPEC per module (`templates/SPEC_template.py` -> `<module>/spec.py`, plus a short `SPEC.md` in plain
   words: how the mechanism works). Units inches, one global frame (origin on the main axis at the
-  floor, z up; for swerve modules the steering axis). Every number tagged (doc) vendor/standard,
+  floor or the mounting face, z up). Every number tagged (doc) vendor/standard,
   (calc) computed, (est) assumed. Bought parts with real vendor part numbers.
 - In that same SPEC, before any solid, run `references/decisions.md` in writing: the requirement each
   body serves, what you deleted, and the one governor for what remains. A barrier that survives is a
@@ -121,10 +121,12 @@ as the way to hit a want gets built while the want never gets written down.
   lightest process that meets it. It does not hug the sweep and it is not a wall grown off the structure.
   Leave the KEEP_OPEN zones empty. An actuator squeezed into leftover space comes out unfinished.
 - Pick the process for each part before you draw it (`references/process-select.md`, sourced picker in
-  `references/knowledge/additive-and-selection/selection.md`): what the part needs, the industry route (how a product company makes it at the stated volume) and the FRC shop route (what the team can make
-  now), written as `route=`. The process follows the role. A closeout is sheet, a molding, or a thin ribbed
+  `references/knowledge/additive-and-selection/selection.md`): what the part needs and the route it will really be made by, for the quantity and the shop in the SPEC, written with its reason as
+  `route=`. Compare a second route when the person asks or the choice is open, not as a habit. The process follows the role. A closeout is sheet, a molding, or a thin ribbed
   shell unless `why=` names a load the lighter process cannot carry. Build the shape for the route this build is for, and borrow habits from
-  `references/good-parts.md` (MK4N, team 190, the jackhammer) so parts look like products, not only FRC plates.
+  `references/good-parts.md` so parts look like products, not stacks of plate. A shop with its own standard (a drilling grid,
+  its own prices) is a fabrication profile: pick it with `use_profile(...)` before the first part (`references/profiles.md`), and only
+  when that shop is the one making the parts.
 - Make each part for its process from the first line: `references/dfm.md`, `references/molding.md` for molded parts. Milled: features on the main
   axes, inside corners at 0.030+ along the cutter (`tool_axes=`), constant radii. Die cast: pick the alloy (AL,
   MG, ZN), even walls in the alloy's range, draft 1.5 deg outside and 3 inside along the draw (`pull=`, slides

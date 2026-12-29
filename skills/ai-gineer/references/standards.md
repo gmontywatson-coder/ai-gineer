@@ -38,7 +38,7 @@
   between flanges for 15 mm HTD 5 mm belt, tooth count debossed ("16T") on printed pulleys.
 - Belts and chains: a space claim body (material SC) for the swept volume; choose a stock tooth count
   and set the centre distance from it (`center_for_teeth`), with an adjuster (slots or vernier).
-- Motor shafts are used as made (never cut). Kraken SplineXS bores are a tight slip fit over the
+- Motor shafts are used as made (never cut). A splined motor bore is a tight slip fit over the
   usable shaft length; retain with washer + screw into the shaft.
 
 ## Processes (not team choices)

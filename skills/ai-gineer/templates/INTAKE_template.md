@@ -32,7 +32,10 @@
 |---|---|---|---|
 
 ## Loads (-> SPEC LOADS)
-- Robot weight <lb>, wheel load <lb>, motor stall <in-lbf>, side/impact <lb>, SF target <2.0>
+- Weight carried <lb>, working load <lbf, where and which way>, driving torque at stall <in-lbf>, side/impact <lb>, SF target <2.0>
+
+## Quantity and shop (-> SPEC QUANTITY, PROFILE)
+- How many: <1, 10, 2,000 a year>, by <date>. Made by: <shop or vendor, machines>. Shop standard: <none, or its fabrication profile>
 
 ## Process and material, packaging, meshes
 - ...

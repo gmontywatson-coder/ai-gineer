@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | FeatureScript pushed by the Onshape FeatureScript MCP / connector | Slow: 10-30 calls per edit-test loop, debugging needs FS skill | Best for reusable custom features (teammates insert and edit parameters natively); a whole module as one feature is hard for others to edit | High (2,500/yr on EDU Student/Standard) | Good for parametric tools; heavy involute/cast geometry is slow to regenerate |
 | FeatureScript pasted by hand (or via Chrome) | Medium | Same as above | None | Same |
-| Community Onshape MCPs (hedless, altendky) driving sketches/extrudes | Slow and brittle on complex parts | Native features, but machine-made trees are hard to edit | Every call | Sketches on default planes only; not ready for swerve modules |
+| Community Onshape MCPs (hedless, altendky) driving sketches/extrudes | Slow and brittle on complex parts | Native features, but machine-made trees are hard to edit | Every call | Sketches on default planes only; not ready for a whole mechanism |
 | Code CAD (CadQuery / build123d) -> STEP -> browser import  | Fastest: whole sections in minutes, checks run locally | Good if drops are versioned in one source doc and teammates derive from versions; imported bodies are not parametric in Onshape | None | Best: real involutes, castings, many parts, clearance/tolerance math in code |
 | Zoo KCL text-to-CAD | Fast for simple parts | STEP only, separate tool | None (Zoo credits) | Weak on detailed gear trains |
 
