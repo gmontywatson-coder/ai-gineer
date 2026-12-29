@@ -27,7 +27,7 @@ def tally(rows, skip=(), rates=None, prices=(), shop=None):
     """-> dict(usd, hours, days, needs, lb, parts, made, by). skip: words in the names of parts every way has alike, left out. prices: [(word in the name, dollars)] looked at before the shop's own list. rates: hours for a process, over the shop's. shop: a whole table, in place of the chosen profile's."""
     S = shop or _profiles.rates(); R = dict(S["hours"], **(rates or {})); usd = h = lb = 0.0; seen, needs, n = {}, set(), 0; by = {}
     for r in rows:
-        nm = r["Name (Onshape)"]; q = int(float(r.get("Qty") or 1)); p = _profiles.resolve(r["Process"]); w = float(r.get("Mass lb") or 0)
+        nm = r["Name (Onshape)"]; q = int(float(r.get("Qty") or 1)); p = r["Process"] if r["Process"] in S["cut"] else _profiles.resolve(r["Process"]); w = float(r.get("Mass lb") or 0)
         if any(s in nm.lower() for s in skip) or "space claim" in nm and "elt" not in nm and "hain" not in nm and "ope" not in nm:
             continue
         n += q

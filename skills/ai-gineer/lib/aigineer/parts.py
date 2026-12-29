@@ -52,7 +52,7 @@ class Part:
 
     def __post_init__(self):
         from .profiles import resolve
-        self.process = resolve(self.process)         # a name that moved into a profile stops here until the profile is chosen
+        self.process = resolve(self.process, strict=False)
 
     @property
     def full_name(self):
@@ -76,6 +76,7 @@ class Module:
     def add(self, part):
         if part.mat not in MATERIALS:
             raise ValueError(f"{part.pn}: unknown material code {part.mat}")
+        part.process = profiles.resolve(part.process)           # a name that moved into a profile stops here until it is chosen
         sols = part.shape.solids()
         if part.process == "bought" and len(sols) > 1 and all(x.is_valid for x in sols):
             part.shape = Compound(children=list(sols))       # a vendor STEP may hold several bodies

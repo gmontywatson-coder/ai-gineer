@@ -59,14 +59,15 @@ def stamp():
                      for n, p in sorted(ACTIVE.items())) or "none"
 
 
-def resolve(process):
+def resolve(process, strict=True):
     """The process under its present name. A name that moved into a profile stops the build until the profile is chosen,
-    since its checks would otherwise be skipped without a word."""
+    since its checks would otherwise be skipped without a word. strict=False leaves it as written: quality.process_issues
+    then fails the part."""
     out = []
     for w in (process or "").split("+"):
         k = w.strip()
         new = next((p["was"][k] for p in ACTIVE.values() if k in p.get("was", {})), None)
-        if new is None and k not in PROCESS:
+        if strict and new is None and k not in PROCESS:
             home = needs(k)
             if home:
                 name = shelf()[home]["was"].get(k, k)
