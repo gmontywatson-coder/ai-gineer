@@ -26,7 +26,10 @@ import argparse, ast, hashlib, io, json, math, os, re, shutil, subprocess, sys, 
 
 FEATURES = {}            # feature name -> dict(fid, does, datum, check, file, line, fn), in the order they are defined
 STAGES = ("preview", "check")
-THIN = 1e-4              # in: a difference thinner than this is the kernel's rounding of one face against its copy, and is reported as that
+# One tolerance, a length: 0.0001 in. Two copies of one face from a Boolean, or a STEP file and its part, agree to about 1e-5; no shop holds 1e-4.
+# A piece of material counts when it is thicker than that (2 V / A), a piece of skin when it is wider (2 A / perimeter). Neither its volume nor its
+# area excuses it: a slit 0.001 wide counts at any length. What is thinner is reported, with its width, as rounding.
+THIN = 1e-4
 UNITS = {"in": 1.0, "mm": 1 / 25.4, "deg": 1.0, "": 1.0, "count": 1.0}
 
 
@@ -260,12 +263,20 @@ def zone(z):
     return box(*z)
 
 
-def _bits(s):
-    """(real pieces, thickest of the rounding between two copies of a face)"""
+def _far(piece, others):
+    """how far the piece reaches from the nearest of `others`, over its corners, points along its edges and the middles of its triangles. An average can
+    hide a lump on the end of a long film; this finds it"""
+    from build123d import Vertex
+    V, T = piece.tessellate(0.001, 0.3); pts = [e.position_at(t) for e in piece.edges() for t in (0, 0.25, 0.5, 0.75, 1)] + [(V[i] + V[j] + V[k]) / 3 for i, j, k in T]
+    return max((min(o.distance_to(Vertex(p.X, p.Y, p.Z)) for o in others) for p in pts), default=0.0)
+
+
+def _bits(s, beside):
+    """(real pieces, thickest of the rounding between two copies of a face). beside: what the rounding would lie against"""
     real, dust = [], 0.0
     for q in (s.solids() if s is not None and hasattr(s, "solids") else []):
         t = 2 * q.volume / q.area if q.area else 0.0
-        if t > THIN:
+        if t > THIN or (beside and q.volume > 0 and _far(q, beside) > 2 * THIN):
             real.append(q)
         else:
             dust = max(dust, t)
@@ -285,17 +296,54 @@ def _at(q):
     return f"x {b.min.X:.3f} to {b.max.X:.3f}, y {b.min.Y:.3f} to {b.max.Y:.3f}, z {b.min.Z:.3f} to {b.max.Z:.3f}"
 
 
+def _wide(f):
+    """average width of a face: twice its area over its edge length, so a long slit is as wide as it is"""
+    e = sum(x.length for x in f.edges())
+    return 2 * f.area / e if e else 0.0
+
+
+def _faces(s):
+    return list(s.faces()) if s is not None and hasattr(s, "faces") else []
+
+
+def lost_skin(old, new, cut, zones):
+    """The old part's surface that is no longer there, and how much of it is outside every zone. Each old face near the cut is trimmed by the new
+    solid, and what is left by the zones: whole surfaces, not points on them. Zones add up, so an opening may run from one into the next.
+    -> (lost faces, faces outside the zones, widest rounding, problems)"""
+    lost, over, dust, bad = [], [], 0.0, []
+    near = [q.bounding_box() for q in cut]
+    touch = lambda a, b: all(getattr(a.min, k) <= getattr(b.max, k) + THIN and getattr(b.min, k) <= getattr(a.max, k) + THIN for k in "XYZ")
+    for f in old.faces():
+        if not any(touch(f.bounding_box(), b) for b in near):
+            continue
+        gone = _faces(f - new); stays = _faces(f & new)
+        if abs(sum(x.area for x in gone + stays) - f.area) > THIN * sum(e.length for e in f.edges()):
+            bad.append(f"INCOMPLETE: the old face at {_at(f)} doesn't add up ({f.area:.5g} sq in, {sum(x.area for x in gone):.5g} gone, {sum(x.area for x in stays):.5g} left), so its opening isn't checked")
+            continue
+        for g in gone:
+            if _wide(g) <= THIN and _far(g, [new]) <= THIN:
+                dust = max(dust, _wide(g)); continue
+            lost.append(g); rest = [g]
+            for z in zones:
+                rest = [y for x in rest for y in _faces(x - z)]
+            for r in rest:
+                if _wide(r) > THIN or (zones and _far(r, zones) > 2 * THIN):
+                    over.append(r)
+                else:
+                    dust = max(dust, _wide(r))
+    return lost, over, dust, bad
+
+
 def compare(old, new, may_cut=None, may_add=None, opens=None, keep=None, up=None):
-    """What was taken from `old` and what was added, each held to the zones it was allowed in.
+    """What was taken from `old` and what was added, each held to the zones it was allowed in. Zones of one kind add up.
     -> dict(problems[], notes[], removed, added (in^3), cut[], add[], opened[(where, area)], old, new)"""
-    from build123d import Vertex
     from .parts import _copy_of
     P, N = [], []
     old, new = _copy_of(old), _copy_of(new)            # a Boolean loosens the corners of what it is given: never the real part
     try:
         if not new.is_valid or len(new.solids()) != 1:
             P.append(f"the new part is not one valid solid ({len(new.solids())} bodies)")
-        cut, d1 = _bits(old - new); add, d2 = _bits(new - old)
+        cut, d1 = _bits(old - new, [new]); add, d2 = _bits(new - old, [old])
         rem, plus = sum(q.volume for q in cut), sum(q.volume for q in add)
         if abs(old.volume - rem + plus - new.volume) > 1e-5 * old.volume + THIN * 1e-2 * old.area:
             P.append("the two solids can't be compared: what was taken and what was added don't make up the difference. Look at both before going on")
@@ -304,23 +352,24 @@ def compare(old, new, may_cut=None, may_add=None, opens=None, keep=None, up=None
     for what, bits, zones in (("taken from", cut, may_cut), ("added to", add, may_add)):
         zs = [zone(z) for z in (zones or {}).values()]
         for q in bits:
-            over = _bits(_less(q, zs))[0]
+            over = _bits(_less(q, zs), zs)[0]
             P += [f"{o.volume:.2g} in^3 {what} the part outside what was agreed, at {_at(o)}" for o in over]
     for n, z in (keep or {}).items():
         for q in cut + add:
-            hit = _bits(q & zone(z))[0]
+            hit = _bits(q & zone(z), None)[0]
             P += [f"{n} was to be left alone, and {h.volume:.2g} in^3 changed in it, at {_at(h)}" for h in hit]
-    opened, skin, facing = [], old.shells(), [0.0, 0.0, 0.0]
-    oz = [zone(z) for z in (opens or {}).values()]
-    for q in cut:
-        for f in q.faces():
-            c = f.position_at(0.5, 0.5)
-            if f.area > THIN and min(s.distance_to(Vertex(c.X, c.Y, c.Z)) for s in skin) < THIN / 10:
-                b = f.bounding_box(); pts = [f.position_at(u, v) for u in (0.02, 0.5, 0.98) for v in (0.02, 0.5, 0.98)]
-                inside = any(all(z.is_inside(p, tolerance=THIN) for p in pts) for z in oz)
-                opened.append((_at(f), round(f.area, 4))); n = f.normal_at(c) * f.area; facing = [facing[0] + n.X, facing[1] + n.Y, facing[2] + n.Z]
-                if not inside:
-                    P.append(f"it opens {f.area:.4f} sq in of the old skin where nobody agreed to it, at {_at(f)}")
+    try:
+        lost, over, d3, bad = lost_skin(old, new, cut, [zone(z) for z in (opens or {}).values()])
+        P += bad
+    except Exception as e:
+        lost, over, d3 = [], [], 0.0
+        P.append(f"INCOMPLETE: which of the old skin is gone couldn't be worked out ({type(e).__name__}: {str(e)[:100]})")
+    opened = [(_at(f), round(f.area, 4)) for f in lost]; facing = [0.0, 0.0, 0.0]
+    for f in lost:
+        n = f.normal_at() * f.area; facing = [facing[0] + n.X, facing[1] + n.Y, facing[2] + n.Z]
+    P += [f"it opens {f.area:.3g} sq in of the old skin outside what was agreed, {_wide(f):.2g} wide on average, at {_at(f)}" for f in over]
+    if d3:
+        N.append(f"openings meet what was agreed within {d3:.1e} in")
     if max(d1, d2):
         N.append(f"faces that didn't move agree within {max(d1, d2):.1e} in")
     if up is not None:

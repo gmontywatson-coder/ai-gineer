@@ -1,10 +1,11 @@
 """One change to an accepted part: it stays where it was agreed, it redraws only what it has to, two people's changes don't hide each other, and
 nothing short of a full export looks like a release.   python3 qualification/test_edit.py      Shapes and names are made up."""
 import json, os, shutil, subprocess, sys, tempfile, unittest
+from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__)); EX = os.path.join(HERE, "..", "examples", "local_edit")
 LIB = os.path.abspath(os.environ.get("AIGINEER_LIB", os.path.join(HERE, "..", "skills", "ai-gineer", "lib"))); sys.path[:0] = [LIB]
 import warnings; warnings.simplefilter("ignore", ResourceWarning)
-from build123d import Axis, Box, Unit, export_step
+from build123d import Axis, Box, Cylinder, Pos, Rot, Sphere, Unit, export_step
 import aigineer as A
 from aigineer import edit, handoff, printed, release
 from aigineer.geom import box
@@ -65,6 +66,56 @@ class Locality(unittest.TestCase):
         self.assertEqual(printed.cups(BLOCK() - self.POCKET(), (0, 0, 1)), [])         # open at the side: no layer closes round it
         r = edit.compare(BLOCK(), cup, {"x": (0.9, 2.1, 0.4, 1.6, -0.1, 0.7)}, opens={"x": (0.9, 2.1, 0.4, 1.6, -0.1, 0.1)}, up=(0, 0, 1))
         self.assertTrue(any(n.startswith("PRINT") for n in r["notes"]))
+
+
+class Openings(unittest.TestCase):
+    """the whole of what was opened against the whole of what was agreed. Every case is allowed to take the material, so only the opening is judged"""
+    OLD = staticmethod(lambda: Box(3, 3, 1)); ALL = {"all": (-2, 2, -2, 2, -2, 2)}
+    AP = staticmethod(lambda w, h=0.2: Pos(0, 0, 0.5) * Box(w, w, h))
+
+    def over(self, old, new, **opens):
+        r = edit.compare(old, new, may_cut=self.ALL, opens=opens); self.assertIsNotNone(r["removed"]); self.assertTrue(r["opened"]); self.assertFalse([p for p in r["problems"] if "INCOMPLETE" in p])
+        bad = [p for p in r["problems"] if "of the old skin outside what was agreed" in p]; self.assertEqual(bad, r["problems"]); return [float(p.split()[2]) for p in bad]
+
+    def test_perimeter(self):
+        new = self.OLD() - self.AP(1, 0.4)
+        for w, want in ((1.02, 0), (1.0, 0), (0.9999, 0), (0.9997, 0.0006), (0.98, 0.0396), (0.94, 0.1164)):       # what is over is 1 - w^2, and nothing under 0.0001 an edge
+            got = self.over(self.OLD(), new, a=self.AP(w)); self.assertEqual(len(got), 1 if want else 0, w); self.assertAlmostEqual(sum(got), want, 3, w)
+
+    def test_turned_and_through_a_file(self):
+        t = Pos(3, -2, 5) * Rot(20, 35, 50); old, new = t * self.OLD(), t * (self.OLD() - self.AP(1, 0.4)); self.ALL = {"all": t * Box(4, 4, 4)}
+        self.assertEqual(self.over(old, new, a=t * self.AP(1.0)), []); self.assertAlmostEqual(self.over(old, new, a=t * self.AP(0.98))[0], 0.0396, 4)
+        with tempfile.TemporaryDirectory() as d:
+            export_step(new, os.path.join(d, "n.step"), unit=Unit.IN); back = edit.accepted(os.path.join(d, "n.step"))
+        self.assertEqual(self.over(old, back, a=t * self.AP(1.0)), []); self.assertAlmostEqual(self.over(old, back, a=t * self.AP(0.98))[0], 0.0396, 4)
+
+    def test_small_things_are_not_averaged_away(self):
+        new = self.OLD() - self.AP(1, 0.4)
+        self.assertAlmostEqual(self.over(self.OLD(), new - Pos(1.1, 0, 0.5) * Box(0.001, 0.5, 0.4), a=self.AP(1.02))[0], 0.0005, 6)        # a slit thinner than any grid
+        self.assertTrue(self.over(self.OLD(), new - Pos(0.505, 0, 0.5) * Box(0.01, 0.01, 0.4), a=self.AP(0.99995)))                       # a bump on the end of a long film
+        self.assertTrue(self.over(self.OLD(), new - Pos(1.1, 0, 0.5) * Box(0.001, 0.09, 0.4), a=self.AP(1.02)))                            # its area is under 0.0001
+
+    def test_islands_and_faces_with_no_middle(self):
+        ring = lambda i: Pos(0, 0, 0.5) * (Cylinder(0.8, 0.4) - Cylinder(i, 1)); new = self.OLD() - ring(0.5)
+        self.assertEqual(self.over(self.OLD(), new, a=ring(0.5)), []); self.assertAlmostEqual(self.over(self.OLD(), new, a=ring(0.52))[0], 0.0641, 4)
+        self.assertEqual(len(self.over(self.OLD(), self.OLD() - Pos(-1.5, 0, 0.5) * Box(0.4, 2.9, 0.4) - Pos(0, -1.5, 0.5) * Box(2.9, 0.4, 0.4))), 3)
+
+    def test_zones_add_up(self):
+        new = self.OLD() - self.AP(1, 0.4); side = lambda x: Pos(x, 0, 0.5) * Box(0.6, 1.1, 0.2)
+        self.assertEqual(self.over(self.OLD(), new, a=side(-0.3), b=side(0.3)), []); self.assertEqual(self.over(self.OLD(), new, a=side(-0.25), b=side(0.25), c=self.AP(0.3)), [])
+        self.assertAlmostEqual(self.over(self.OLD(), new, a=side(-0.31), b=side(0.31))[0], 0.02, 5)
+
+    def test_curved_skin(self):
+        for old, at in ((Cylinder(1, 2), Pos(1, 0, 0) * Rot(0, 90, 0)), (Sphere(1), Pos(0, 0, 1) * Rot(0, 0, 0))):
+            new = old - at * Cylinder(0.3, 0.6); self.assertEqual(self.over(old, new, a=at * Cylinder(0.3, 0.8)), []); self.assertAlmostEqual(self.over(old, new, a=at * Cylinder(0.29, 0.8))[0], 0.019, 3)
+
+    def test_what_cannot_be_checked_is_not_a_pass(self):
+        new = self.OLD() - self.AP(1, 0.4)
+        with patch.object(edit, "lost_skin", side_effect=RuntimeError("kernel")):
+            self.assertTrue(any("INCOMPLETE" in p for p in edit.compare(self.OLD(), new, self.ALL, opens={"a": self.AP(2)})["problems"]))
+        whole = edit._faces
+        with patch.object(edit, "_faces", side_effect=lambda s: whole(s)[1:]):                    # a Boolean that loses a face says nothing: the areas do
+            self.assertTrue(any("doesn't add up" in p for p in edit.compare(self.OLD(), new, self.ALL, opens={"a": self.AP(2)})["problems"]))
 
 
 class References(unittest.TestCase):
