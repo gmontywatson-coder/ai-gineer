@@ -126,7 +126,7 @@ says "replaces".
 - Offset (jog) height >= 2t, or it needs a special die. [PL-SM]
 - Open hem inside dia >= t, return >= 4t; closed hems only under 0.080 and not on aluminum. Teardrop hem for safety
   edges. [PL-SM] [FAB-HEM]
-- Curl outside radius >= 2t; keep holes >= r + t from a curl. [PL-SM]
+- Curled edge: outside radius at least 2t, and holes at least r + t away from it. [PL-SM]
 - Extruded (flanged) holes: spacing >= 6t, edge >= 3t. Dimples: use the vendor's die sizes and edge distances.
   [GEO] [SCS-DIMPLE]
 - Ribs and beads stiffen flat panels: depth <= 3t, keep 3t from bends and edges. [GEO]

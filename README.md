@@ -113,7 +113,9 @@ agent can also build separate sections side by side.
   stop them when they finish.
 - **Installs:** only the packages listed above, from PyPI, and only after you agree.
 - **Reads:** your messages, your design folder and the files you give it. If you have accounts such as Drive, Slack or
-  mail connected to Claude, it asks before it looks in them for facts about the design.
+  mail connected to Claude, it asks before it looks in them for facts about the design. From your computer's environment
+  its code reads only its own settings, whose names start with `AIGINEER_`. The extra processes start with the same
+  environment as the one that starts them.
 - **Looks up:** public web pages, when a design needs a number or a principle that isn't in its own references. It notes
   the link.
 - **Sends:** nothing of its own. The plugin has no server, no account, no analytics and no tracking, and its code makes no network calls.

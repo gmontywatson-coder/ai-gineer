@@ -1,5 +1,5 @@
 ---
-description: Prepare an Onshape drop of a built module: files to import or Update, version name and notes
+description: "Prepare an Onshape drop of a built module: files to import or Update, version name and notes"
 argument-hint: <module>
 ---
 Use the ai-gineer skill and references/onshape-collab.md. For $ARGUMENTS:

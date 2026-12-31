@@ -1,5 +1,5 @@
 ---
-description: Start a new CAD module: SPEC file, section files and output folders, ready to build with AI-Gineer
+description: "Start a new CAD module: SPEC file, section files and output folders, ready to build with AI-Gineer"
 argument-hint: <module name> [what it is]
 ---
 Use the ai-gineer skill. Start a new module named $ARGUMENTS.
