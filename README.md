@@ -1,82 +1,112 @@
-# AI-gineer: a Claude Code plugin for team CAD that ends up in Onshape
+# AI-Gineer: mechanical design and CAD with Claude
 
-Claude builds parts as code (build123d) from one SPEC, checks them, looks at previews, and writes named
-STEP files. The team imports or updates them in one shared Onshape "Claude source" document per module
-(no API calls), versions each drop, and derives parts from those versions into the design documents.
-Comments, branches, assemblies and drawings stay in Onshape.
+AI-Gineer has Claude design mechanical parts and mechanisms the way a design review would: question the spec, delete what
+isn't needed, model what is left, then check it before anyone cuts metal. You get STEP files that open in Onshape or any
+CAD program, preview pictures, a bill of materials and a report of what passed and what needs a look.
 
-## What is inside
-- `skills/ai-gineer/SKILL.md`: the workflow (intake questions first, SPEC, section by section, check and look
-  with a part-quality gate and a second pass, drop, report).
-- `skills/ai-gineer/lib/aigineer/`: the library: involute spur gears with backlash thinning, simplified
-  gear/pulley disks, HTD/GT2 pulleys with flanges, belt space claims and stock-length centre
-  distances, bearings as races, stock-length screws, the part registry (names with material suffix,
-  BOM, mass/CG), clearance check at nominal and worst case, STEP export at true size, change manifest,
-  PNG previews, and a FeatureScript file that turns SPEC numbers into Onshape variables. Also: true arcs
-  and splines for every curve, vendor STEP import, real-bearing rules, quick strength sizing, and a
-  part-quality gate (faceted curves, knife edges, leftovers, thin walls, torque transfer, sources,
-  safety factor (under 1 fails, 1 to 2 for review), carried-over features, function trace), DFM checks
-  per process (inside corners, die casting and injection molding: draft inside and out, undercuts, walls by alloy, fillets, cores and as-cast tolerances; deep holes, setups, plate and sheet-metal hole rules, unmodified vendor
-  parts), GD&T callouts written to DRAWINGS.md, and system checks (service paths and linkage travel by sweep,
-  frame-interface holes, open space, decided sizes).
-- Engineering checks that doubt their own answers: stress on the real shape (FEA, compared across two meshes and
-  against the hand calc), tolerance stack-ups (worst case and statistical, the driver named, the loosest tolerances
-  that still work), bolted joints (preload, thread strip in soft materials, slip, separation, a starting torque)
-  and bearing life, gear meshes (center distance, face, bending and contact), and one-page quote-ready drawings that
-  keep tolerances loose unless a fit or a stack says otherwise.
-- Checks in the order that saves the most time: the ones that can kill a layout (sweeps, clearances between moving
-  groups, interfaces, mass, gear meshes) run on plain envelopes at the package stage (`m.package_check()`); while
-  iterating, `m.check_changed()` remeasures only what a changed part can reach and reuses the rest; every export
-  runs the full check from scratch.
-- Builds that redo only what changed: `@part_cache` part functions keyed on their code, arguments and the SPEC
-  numbers they read (DEPENDS.md lists what each number drives), plain and detail stages cached apart, unchanged
-  STEP files kept, and `safe_fillet` that steps a radius down and logs every edge it could not blend.
-- Checks that run side by side and are never called clean when one is missing, exact geometry identities behind every saved
-  result, a time report beside each export, one-page job summaries instead of log watching, focused SPEC views, and early checks
-  against neighbouring sections' published solids (`references/running.md`, `qualification/`).
-- Smooth shapes without fighting the fillet kernel: corners rounded in the sketch, swoops swept along a path
-  around a keep-out, a fillet planner (inside before outside, big before small, exact cuts last), and a
-  smoothness check with a reflection-stripe render.
-- Choosing how to build a thing before detailing it: joints, guides, toothed belts and touching surfaces laid out more than one way
-  and weighed for one builder, with what would turn the choice round (`weigh_up.py`, `riveting.py`, `slides.py`, `syncbelt.py`,
-  `contact.py`, `tally.py`; `references/ways-to-build.md`, `references/contact-surfaces.md`).
-- A shop's own standard as a choice, not a default: fabrication profiles (`use_profile("grid_tube")`) hold a drilling grid, prices and
-  hours, or product names; without one, only general rules apply (`references/profiles.md`).
-- Claude's 3D Builds as a viewer for any export (parts named, colored and weighed as in the build) and as a
-  package-stage sketchpad whose dragged sizes come back into the SPEC (`references/3d-builds.md`).
-- `skills/ai-gineer/references/`: the order of work (decisions, challenge, form, intake, investigate), standards,
-  DFM, molding, process selection, engineering checks, drawings and tolerance cost, good-part references, and a knowledge index loaded on demand. No project's
-  constraints live here; each project keeps its own `CONSTRAINTS.md`.
-- `skills/ai-gineer/templates/`: SPEC, section, intake and constraints templates.
-- `commands/`: `/cad-intake`, `/cad-new-module`, `/cad-build`, `/cad-drop`.
-- `agents/cad-section-builder.md`: a subagent for building sections in parallel.
-- `examples/idler_gear/`: a self-contained example and test (an idler gear on two bearings between two gears).
-  Run `python3 examples/idler_gear/build.py`; output goes to `examples/idler_gear/out/` (git-ignored).
-- `examples/checks/`: worked cases for the stress, stack-up, joint, bearing, drawing, sheet, package-stage, cache and smooth-shape checks
-  (`python3 examples/checks/run.py`).
+Use it for gearboxes, brackets, housings, enclosures, fixtures, shafts, pulleys, plates and sheet-metal parts, made by
+CNC machining, 3D printing, laser cutting and bending, injection molding or casting.
 
-## Install in Claude Code (full plugin)
-1. In Claude Code: `/plugin marketplace add gmontywatson-coder/ai-gineer`, then `/plugin install ai-gineer@ai-gineer`.
-   If the repo is private, you need read access and stored git credentials (`gh auth login`, then `gh auth setup-git`,
-   or a GitHub SSH key in ssh-agent; without one, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`).
-2. `python3 -m pip install build123d matplotlib` (Python 3.10+). For stress runs on the real shape, also
-   `python3 -m pip install gmsh scikit-fem`. Optional: OCP CAD Viewer in VS Code.
+## Try it
+Ask in plain words, or start with a command:
 
-## Install in claude.ai and the Claude apps (the skill only)
-Zip the `skills/ai-gineer` folder, then on claude.ai open Plugins in the sidebar (claude.ai/plugins), Add, Upload plugin.
-Code execution must be on (Settings > Capabilities). Ask in any chat: "Use the ai-gineer skill to ...".
-The slash commands and the section-builder subagent are Claude Code features; elsewhere the skill runs the same steps.
+1. "Use AI-Gineer to design a bracket that bolts a NEMA 17 motor to 2020 aluminum extrusion. It's 3D printed in PETG and
+   holds 5 lb hanging 3 inches out."
+2. "Use AI-Gineer to design a 4:1 spur gear reduction in a milled aluminum housing. The motor makes 2 ft-lb at stall and
+   the output shaft is 1/2 inch hex. Check the teeth, the bearings and the center distances."
+3. "Use AI-Gineer to design a bent 5052 sheet-metal tray for a 6 by 4 inch circuit board, and show me the flat pattern."
+4. `/cad-intake gearbox`: Claude asks the questions that set a design up to come out right, then waits for your answers.
 
-## Daily loop
-`/cad-intake gearbox` (a design-review interrogation, then a restatement; send vendor STEPs) -> `/cad-new-module gearbox`
--> edit SPEC -> `/cad-build gearbox/gears` (changed-parts check between edits) -> review PNGs and report
--> `/cad-drop gearbox` (full check)
--> import/Update + Version in Onshape -> teammates comment on the version -> Claude edits SPEC/section ->
-next drop. Keep the module code in git so changes go through branches and pull requests.
+## What you get
+- **A spec first.** Every number lives in one file and is marked as sourced, calculated or assumed, so nothing is
+  guessed silently.
+- **Real geometry.** Involute gears, belt pulleys, bearings, stock-length screws and true curves, built as solids in one
+  shared frame so parts drop into an assembly in the right place.
+- **Checks at nominal and worst case.** Clearances between parts, moving parts swept through their travel, tolerance
+  stack-ups, gear meshes, bolted joints and bearing life.
+- **Strength.** Hand calculations for sizing, then finite element analysis (FEA) on the real shape, compared across two
+  meshes and against the hand calculation.
+- **Can it be made?** Design-for-manufacture checks for machining, 3D printing, sheet metal, plate, die casting and
+  injection molding: tool radii, draft, wall thickness, undercuts, hole rules and flat patterns.
+- **Files for the shop.** Named STEP files, a BOM, mass and center of gravity, one-page drawings with the tolerances that
+  matter, and a list of what changed since last time.
 
-## Onshape API
-Nothing in this plugin calls Onshape. Use the Onshape FeatureScript MCP only for reusable custom
-features, and only when the account owner agrees to spend API calls.
+The checks find a lot, but they don't replace an engineer. Have a qualified person review anything where a failure could
+hurt someone, and read the report's list of assumptions before you order parts.
+
+## Install
+**From Claude's plugin directory:** if you're reading this in Claude, press the add button on this page.
+
+**In Claude on the web or desktop:** open Plugins, choose Add, then Add marketplace, enter `gmontywatson-coder/ai-gineer`
+and install AI-Gineer. Code execution has to be on in Settings, under Capabilities.
+
+**In Claude Code:**
+
+```
+/plugin marketplace add gmontywatson-coder/ai-gineer
+/plugin install ai-gineer@ai-gineer
+```
+
+**The CAD library.** AI-Gineer needs Python 3.12 or newer and two packages. Claude asks before it installs them, or you
+can do it yourself:
+
+```
+python3 -m pip install build123d==0.15.0 matplotlib==3.11.2
+```
+
+For FEA on the real shape, add these two. Without them the stress run is skipped and the report says so:
+
+```
+python3 -m pip install gmsh==5.0.0 scikit-fem==13.1.0
+```
+
+## Commands
+| Command | What it does |
+|---|---|
+| `/cad-intake` | Asks the design-review questions and writes down the requirements |
+| `/cad-new-module` | Starts a new design with its spec file and sections |
+| `/cad-build` | Builds, checks and previews one section or the whole design |
+| `/cad-drop` | Lists what to import into Onshape, with a version name and notes |
+
+In a regular Claude chat, just ask: the same steps run without typing a command. In Claude Code and Cowork, a helper
+agent can also build separate sections side by side.
+
+## What it runs, reads and sends
+- **Runs:** Python on your computer, or in Claude's own workspace in a chat. It builds and checks parts there and writes
+  files to your design's folder, plus a cache folder named `.aigineer_cache`. Long checks start extra Python processes and
+  stop them when they finish.
+- **Installs:** only the packages listed above, from PyPI, and only after you agree.
+- **Reads:** your messages, your design folder and the files you give it. If you have accounts such as Drive, Slack or
+  mail connected to Claude, it asks before it looks in them for facts about the design.
+- **Looks up:** public web pages, when a design needs a number or a principle that isn't in its own references. It notes
+  the link.
+- **Sends:** nothing of its own. The plugin has no server, no account, no analytics and no tracking, and its code makes no network calls.
+  It never calls Onshape; you import the files yourself.
+
+## Working with Onshape
+Each design gets one shared source document. You import or update the STEP files there, save a version, and derive parts
+from it into your own documents, so comments, branches, assemblies and drawings stay in Onshape. No Onshape API calls are
+used. Any other CAD program can open the same STEP files.
+
+## Troubleshooting
+- **"No module named build123d":** run the first install command above with the same Python that Claude uses.
+- **pip can't find that build123d version:** check `python3 --version`. It has to be 3.12 or newer.
+- **The stress run is skipped:** install gmsh and scikit-fem. A bare Linux machine may also need the system's OpenGL
+  libraries for gmsh.
+- **To test an install:** run `python3 examples/idler_gear/build.py` from the plugin folder. It builds and checks a small
+  idler gear assembly.
+
+Questions, bugs or a security concern: open an issue at https://github.com/gmontywatson-coder/ai-gineer/issues
+
+## For contributors
+- `skills/ai-gineer/SKILL.md` is the workflow, `references/` holds the design and process knowledge it loads on demand, and
+  `lib/aigineer/` is the Python library.
+- `examples/checks/run.py` works through the stress, stack-up, joint, bearing, drawing and sheet-metal checks.
+- `qualification/` is the test suite. Run
+  `python3 qualification/run.py --lib skills/ai-gineer/lib` before you change a check.
+- Units are inches throughout. Files are exported at true size.
 
 ## License
 MIT. See `LICENSE`.
+
+AI-Gineer is an independent project and isn't made or endorsed by Anthropic or Onshape.

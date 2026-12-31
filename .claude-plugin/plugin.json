@@ -1,17 +1,32 @@
 {
   "name": "ai-gineer",
-  "version": "0.3.0",
-  "description": "Team CAD workflow for Claude: spec-first build123d parts in one global frame, clearance and tolerance checks, previews, named STEP drops into a shared Onshape source document, and FeatureScript variables, so teammates keep Onshape's versions, comments, branches and derived parts.",
+  "displayName": "AI-Gineer",
+  "version": "0.3.1",
+  "description": "Design mechanical parts and mechanisms in CAD: gears, brackets, housings, fixtures, sheet metal. Claude questions the spec, models the parts, checks fit, tolerances, strength and how each one gets made (CNC, 3D printing, bending, casting), then gives you STEP files for Onshape or any CAD program.",
   "author": {
-    "name": "AI-gineer"
+    "name": "AI-Gineer",
+    "url": "https://github.com/gmontywatson-coder/ai-gineer"
   },
+  "homepage": "https://github.com/gmontywatson-coder/ai-gineer",
+  "repository": "https://github.com/gmontywatson-coder/ai-gineer",
+  "documentationUrl": "https://github.com/gmontywatson-coder/ai-gineer#readme",
+  "supportUrl": "https://github.com/gmontywatson-coder/ai-gineer/issues",
+  "icon": "./.claude-plugin/icon.png",
+  "license": "MIT",
   "keywords": [
     "cad",
+    "mechanical-engineering",
+    "mechanical-design",
+    "3d-printing",
+    "cnc-machining",
+    "sheet-metal",
+    "step",
     "onshape",
     "build123d",
-    "mechanical-design",
-    "step"
-  ],
-  "displayName": "AI-gineer",
-  "license": "MIT"
+    "gears",
+    "tolerance-analysis",
+    "dfm",
+    "fea",
+    "engineering-drawings"
+  ]
 }

@@ -1,5 +1,5 @@
 ---
-description: Build, check and preview one section (or all) of a ai-gineer module, then report
+description: Build, check and preview one section (or all) of an AI-Gineer module, then report
 argument-hint: <module>/<section> or <module>
 ---
 Use the ai-gineer skill. Build $ARGUMENTS.

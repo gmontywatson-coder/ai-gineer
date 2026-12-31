@@ -1,13 +1,14 @@
 {
   "name": "ai-gineer",
+  "description": "AI-Gineer, a plugin that has Claude design mechanical parts and mechanisms in CAD and check them before they are made.",
   "owner": {
-    "name": "AI-gineer"
+    "name": "AI-Gineer"
   },
   "plugins": [
     {
       "name": "ai-gineer",
       "source": "./",
-      "description": "Spec-first Claude CAD (build123d) with checks, named STEP drops and an Onshape collaboration loop."
+      "description": "Design mechanical parts and mechanisms in CAD: Claude questions the spec, models the parts, checks fit, tolerances, strength and how each one gets made, then gives you STEP files for Onshape or any CAD program."
     }
   ]
 }

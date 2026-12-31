@@ -10,7 +10,7 @@ own work. So the geometry is code (build123d, Python), the numbers live in one S
 checked and previewed, and Onshape is where the team reviews, comments, versions and assembles.
 The library is in `lib/aigineer` next to this file: `${CLAUDE_PLUGIN_ROOT}/skills/ai-gineer/lib` when installed as a
 Claude Code plugin, or this skill's own folder when uploaded as a skill on claude.ai (add `lib` to `sys.path`).
-It needs Python 3.10+ with `build123d` and `matplotlib` (`python3 -m pip install build123d matplotlib`). The stress
+It needs Python 3.12+ with `build123d` and `matplotlib` (versions in section 0). The stress
 check also needs `gmsh` and `scikit-fem`; without them it says it was skipped and the hand calcs stand.
 Read `references/standards.md`, `references/decisions.md`, `references/challenge.md` and `references/form.md`
 before the first part of a session: decisions.md is the order of work and what exists, challenge.md is how inputs
@@ -19,9 +19,10 @@ are questioned, form.md is how the survivors meet. Read
 `references/knowledge/INDEX.md` and read only the file a part needs.
 
 ## 0. Setup (once per machine)
-- Needs Python 3.10+, `build123d` and `matplotlib`. If they are missing, ask the user before installing
-  (`python3 -m pip install build123d matplotlib`): it is an install on their computer.
-- For stress runs on the real shape: `python3 -m pip install gmsh scikit-fem` (ask first, as above). gmsh may also
+- Needs Python 3.12+, `build123d` and `matplotlib`. If they are missing, ask the user before installing
+  (`python3 -m pip install build123d==0.15.0 matplotlib==3.11.2`): it is an install on their computer. A working
+  build123d 0.14 is fine too.
+- For stress runs on the real shape: `python3 -m pip install gmsh==5.0.0 scikit-fem==13.1.0` (ask first, as above). gmsh may also
   need the system's OpenGL libraries on a bare Linux machine.
 - Optional viewer: OCP CAD Viewer (VS Code) for live 3D. Not required: the library writes PNG previews.
 
