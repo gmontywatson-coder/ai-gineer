@@ -196,6 +196,10 @@ class FromSeveralSides(unittest.TestCase):
     def test_a_drilled_hole_that_a_slot_breaks_into_is_no_corner(self):
         s = Box(2, 2, 2) - Pos(0.5, 0.5, 0.6) * Cylinder(0.08, 0.9) - Pos(0.9, 0.9, 0.4) * Box(0.8, 0.8, 0.3)
         self.assertEqual([x for x in block(s, (Z, X, Y)) if "radius under depth" in x], [])
+        from aigineer.quality import form_issues
+        r = Pos(0.9, 0.9, 0.4) * fillet(Box(0.8, 0.8, 0.3).edges().filter_by(Axis.Z), 0.085)      # a pocket corner almost the hole's size
+        p = Part("X-1", "Block", "AL", "cnc_mill_3p2", (Box(2, 2, 2) - Pos(0.5, 0.5, 0.6) * Cylinder(0.08, 0.9) - r).solids()[0])
+        self.assertEqual([x for x in form_issues(p) if "within 30%" in x], [])
 
 
 class WallMeetsSlope(unittest.TestCase):

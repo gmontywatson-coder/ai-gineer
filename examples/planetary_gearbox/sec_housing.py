@@ -60,6 +60,10 @@ def bay(y0, y1, z0, z1, cor):
     pts = lambda g: [(y0 - g, z0 - g), (y1 + g, z0 - g), (y1 + g, z1 + g), (y0 - g, z1 + g)]
     body = extrude(rounded_face(pts(0), r, _side(H["neck"])), a + 0.1 - H["neck"]).solids()[0]
     tool = max((body - cor).solids(), key=lambda s: s.volume)
+    if y0 * y1 < 0:                                              # round the valley between dome and neck first, so the wall radius runs through it in one sweep
+        valley = [e for e in tool.edges() if e.bounding_box().size.Y > 0.8 * (y1 - y0) and e.bounding_box().max.X < a and e.bounding_box().size.Z < 0.02
+                  and z0 + 0.1 < e.center().Z < z1 - 0.1]
+        tool = tool.fillet(H["bay_r"], valley).solids()[0]
     tool = _soften(tool, a + 0.1, H["dome_r"] if y0 * y1 < 0 else H["floor_r"])       # the middle bay is the deepest: it gets the bigger one
     mouth = loft([rounded_face(pts(0), r, _side(a - ch)), rounded_face(pts(ch + 0.01), r + ch + 0.01, _side(a + 0.01))])
     return tool, mouth

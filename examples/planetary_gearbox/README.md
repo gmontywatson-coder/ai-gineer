@@ -37,7 +37,7 @@ and the third corrected a line in the report.
 - The motor is a stand-in made from one maker's datasheet, with its flange thickness estimated.
 - The turntable load (25 lbf down and 25 lbf sideways), 600 rpm and 2,000 hours are guesses, since the prompt gave none.
 - Fatigue, stress in the gear teeth by FEA, heat, noise, efficiency and grease leaks weren't checked, and no shop quoted it.
-- The check left some items for a person to decide, such as five cutter sizes on the housing. They're at the top of `report.md`.
+- The check left some items for a person to decide, such as two slot corner sizes on the housing that are close enough to make the same. They're at the top of `report.md`.
 
 ## Files
 - `CHALLENGE.md`: everything it questioned, what each answer cost, and what it deleted. Start here.

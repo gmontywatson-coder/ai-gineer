@@ -297,6 +297,7 @@ def form_issues(part):
     Gears and pulleys are skipped: a tooth is supposed to be sharp. references/form.md."""
     if part.process == "bought" or part.kit or part.internal or part.mat == "SC" or is_pcb(part):
         return []
+    from .dfm import _drilled
     toothed = is_toothed(part)
     machined = any(p in ("cnc_mill", "cnc", "router", "cnc_mill_5ax", "cnc_mill_3p2", "manual_mill", "cnc_lathe",
                          "mill_turn", "swiss", "manual_lathe") for p in _procs(part))
@@ -326,6 +327,8 @@ def form_issues(part):
         circ = [e for e in f.edges() if e.geom_type == GeomType.CIRCLE]
         if circ and all(abs(e.length - 2 * math.pi * r) < 1e-3 for e in circ):
             continue
+        if any(e.length > 0.9 * math.pi * r for e in circ) and _drilled(part.shape, f.axis_of_rotation, r, f):
+            continue                                   # a hole that something breaks into, not a radius somebody chose
         radii.append(round(float(r), 3))
     for lst in _edge_faces(part.shape).values():
         if len(lst) != 2:
