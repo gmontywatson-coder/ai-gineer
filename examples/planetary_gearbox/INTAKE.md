@@ -14,7 +14,7 @@ aluminum with ribs; about four are made. No mass, size, table weight, speed or l
 - It can be made in a run of four with no tooling.
 
 ## Proposals that were questioned
-- 1/4 in walls. Want under it: it lasts. Conflict: walls are not what wears; they add 0.26 lb and 0.3 in of width. Not followed: 0.100 wall and ribs.
+- 1/4 in walls. Want under it: it lasts. Conflict: walls are not what wears; they add 0.25 lb and 0.3 in of width. Not followed: 0.100 wall and ribs.
 - Everything inside in steel. Want under it: it lasts. Right for teeth, pins and shaft; plain steel is not enough for the sun, so sun and planets are nitrided. The pilot ring is aluminum.
 
 ## Functions, loads, service, interfaces

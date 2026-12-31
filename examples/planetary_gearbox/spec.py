@@ -125,7 +125,7 @@ CHALLENGES = {
         verdict="challenge", answer=_WAIT + ". Worth asking first: it does the job unless the 1/2 in shaft, the size or making it is the point"),
     "quarter_inch_walls": dict(given="1/4 in thick housing walls so it lasts", who=REQUESTER, owner="assumed",
         cost="0.76 lb and 2.85 in square with 0.25 walls round the same insides, against 0.51 lb and 2.55 in",
-        alternative="0.100 wall with sixteen 0.080 ribs: 0.51 lb, 2.55 in square, stress SF 58 by FEA. What wears is the teeth (contact SF 1.52) and bearings, not the wall",
+        alternative="0.100 wall with sixteen 0.080 ribs: 0.51 lb, 2.55 in square, stress SF 59 by FEA. What wears is the teeth (contact SF 1.52) and bearings, not the wall",
         verdict="drop", answer="dropped: they said they 'were going to', and asked for judgment. The want (it lasts) is met where wear happens. " + _WAIT),
     "all_steel_inside": dict(given="everything inside made of steel", who=REQUESTER, owner="assumed",
         cost="steel pilot ring +0.06 lb for a part that carries 0 lbf; steel alone does not give life: plain 4140 teeth reach contact SF 1.21",

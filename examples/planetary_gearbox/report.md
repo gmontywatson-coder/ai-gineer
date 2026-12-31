@@ -1,16 +1,17 @@
 # PG23-5: build report
 
-- Parts: 44; mass 1.1396 lb; CG [0.0, 0.0003, 1.0672]
+- Parts: 44; mass 1.1496 lb; CG [0.0, 0.0003, 1.0654]
 - Extents x [-1.275, 1.275], y [-1.275, 1.275], z [-0.38, 3.22] (top 3.22)
 - Check: clean (rule 0.10 moving, nominal and worst case; full check of every pair and part, as every export does)
 - Part quality: clean
-- Build: parts from cache: 22 loaded in 0.2 s, 0 built in 0.0 s; STEP files written 0 of 44 (unchanged parts keep their file)
-- Changed since last drop: none
+- Build: parts from cache: 6 loaded in 0.0 s, 19 built in 55.7 s; STEP files written 44 of 44 (unchanged parts keep their file)
+- Changed since last drop: M-01 Motor body 23HS30-2804S space claim_SC, M-01s Motor shaft 1/4 D space claim_SC, H-01 Ribbed housing_AL, H-02 Motor pilot ring_AL, R-01 Ring gear 72T 36DP internal_FE, S-01 Sun pinion 18T 36DP_FE, P-01a Planet gear 27T 36DP_FE, P-02a1 R188-2RS outer race_FE, P-02a1-in R188-2RS inner race_FE, P-02a1-ring R188-2RS ball band_FE, P-02a2 R188-2RS outer race_FE, P-02a2-in R188-2RS inner race_FE, P-02a2-ring R188-2RS ball band_FE, P-01b Planet gear 27T 36DP_FE, P-02b1 R188-2RS outer race_FE, P-02b1-in R188-2RS inner race_FE, P-02b1-ring R188-2RS ball band_FE, P-02b2 R188-2RS outer race_FE, P-02b2-in R188-2RS inner race_FE, P-02b2-ring R188-2RS ball band_FE, P-01c Planet gear 27T 36DP_FE, P-02c1 R188-2RS outer race_FE, P-02c1-in R188-2RS inner race_FE, P-02c1-ring R188-2RS ball band_FE, P-02c2 R188-2RS outer race_FE, P-02c2-in R188-2RS inner race_FE, P-02c2-ring R188-2RS ball band_FE, C-01 Carrier and output shaft_FE, C-02a Planet pin_FE, C-02b Planet pin_FE, C-02c Planet pin_FE, C-04a R8-2RS lower outer race_FE, C-04a-in R8-2RS lower inner race_FE, C-04a-ring R8-2RS lower ball band_FE, C-04b R8-2RS upper outer race_FE, C-04b-in R8-2RS upper inner race_FE, C-04b-ring R8-2RS upper ball band_FE, C-05 Retaining ring SH-50_FE, C-06 Shim 1/2 x 3/4 x 0.012_FE, C-07 Key 1/8 x 1/8 x 3/4_FE, B-01a Screw #10-32 x 1/2 SHCS_FE, B-01b Screw #10-32 x 1/2 SHCS_FE, B-01c Screw #10-32 x 1/2 SHCS_FE, B-01d Screw #10-32 x 1/2 SHCS_FE
 - Removed since last drop: none
 
 
 For your review (not failures; you decide):
-- H-01: DFM cnc_mill_3p2: 16 corner(s) with radius under depth/3, e.g. R0.080 on a 0.327 deep wall near (-1.01, -0.93, 0.18): the tool that fits is 2x its diameter deep; make it R0.109 or more; DFM cnc_mill_3p2: 5 different inside radii (0.030, 0.080, 0.085, 0.120, 0.180): each is a tool change; use 3 at most (one radius family); radii 0.080 and 0.085 are within 30% of each other: pick one
+- ALLOWED PAIRS: these overlap in the model and are allowed to; each should be a press fit, a thread or a stand-in you meant: H-01 / B-01a 0.0025 in^3 (9% of the smaller); H-01 / B-01b 0.0025 in^3 (9% of the smaller); H-01 / B-01c 0.0025 in^3 (9% of the smaller); H-01 / B-01d 0.0025 in^3 (9% of the smaller); P-01a / P-02a1 5.6e-05 in^3 (1% of the smaller); P-01a / P-02a2 5.6e-05 in^3 (1% of the smaller); P-01b / P-02b1 5.6e-05 in^3 (1% of the smaller); P-01b / P-02b2 5.6e-05 in^3 (1% of the smaller); P-01c / P-02c1 5.6e-05 in^3 (1% of the smaller); P-01c / P-02c2 5.6e-05 in^3 (1% of the smaller); C-01 / C-02a 6.1e-05 in^3 (0% of the smaller); C-01 / C-02b 6.1e-05 in^3 (0% of the smaller); C-01 / C-02c 6.1e-05 in^3 (0% of the smaller); C-01 / C-04a-in 3.4e-05 in^3 (0% of the smaller)
+- H-01: radii 0.085 and 0.120 are within 30% of each other: pick one
 - S-01: safety factor 1.52 (between 1 and 2): sometimes fine, decide on the load case
 - P-01a: safety factor 1.52 (between 1 and 2): sometimes fine, decide on the load case
 - P-01b: safety factor 1.52 (between 1 and 2): sometimes fine, decide on the load case
@@ -54,7 +55,7 @@ Declared designed gaps:
 - C-04a-in, C-04b-in, C-05, C-06 vs H-01, C-04a, C-04b: [0.03] rings, shim and clip turn with the shaft inside the bearing seat
 
 Stress runs on the real shape (FEA):
-- H-01: fea: 6061-T6, body peak 687 psi at (0.924, 0.825, 1.659), SF 58.19 on yield 40,000, max deflection 0.0001 in, 96971 elements, mesh change 1%, support peak 1,482 psi
+- H-01: fea: 6061-T6, body peak 678 psi at (0.924, 0.825, 1.659), SF 59.03 on yield 40,000, max deflection 0.0001 in, 89007 elements, mesh change 10%, support peak 1,448 psi
 - C-01: fea: 4140 HT 28-32 HRC, body peak 33,084 psi at (0.059, 0.182, 2.512), SF 2.87 on yield 95,000, max deflection 0.0017 in, 127757 elements, mesh change 9%, hand calc 18,195 psi (FEA/hand 1.82)
 - C-02a: fea: 4140 HT 28-32 HRC, body peak 6,464 psi at (0.618, -0.152, 0.66), SF 14.70 on yield 95,000, max deflection 0.0002 in, 15210 elements, mesh change 2%, hand calc 6,926 psi (FEA/hand 0.93), support peak 10,678 psi
 - C-02b: fea: 4140 HT 28-32 HRC, body peak 6,464 psi at (0.618, -0.152, 0.66), SF 14.70 on yield 95,000, max deflection 0.0002 in, 15210 elements, mesh change 2%, hand calc 6,926 psi (FEA/hand 0.93), support peak 10,678 psi

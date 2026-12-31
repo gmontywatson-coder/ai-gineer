@@ -21,7 +21,7 @@ number:
 
 | You said | What it found | What it did |
 |---|---|---|
-| 1/4 inch housing walls | The walls aren't what wears out. They add 0.26 lb and make it 0.3 inch wider. | 0.100 inch walls with 16 ribs. The stress safety factor is still 58 |
+| 1/4 inch housing walls | The walls aren't what wears out. They add 0.25 lb and make it 0.3 inch wider. | 0.100 inch walls with 16 ribs. The stress safety factor is still 59 |
 | Everything inside in steel | Right for the gears, but plain steel teeth had little margin on wear: a safety factor of 1.21. | Kept the steel, hardened the teeth that wear (1.52), and made the one ring that carries no load aluminum |
 | Build a gearbox | A stock 5:1 gearbox costs about $34. | Put that first on its list of questions, then built what was asked, since nobody could answer |
 
@@ -39,7 +39,8 @@ what the lock costs. In this run it couldn't ask, so it listed every change for 
 **What was checked here:** clearances at nominal and worst case, gear teeth, bearing life, bolted joints, five tolerance
 stack-ups, taking it apart for service, and stress on the housing, carrier and pins. The lowest safety factor is 1.52, on
 tooth contact. **What wasn't:** nobody has built it. Fatigue, heat, noise and efficiency weren't checked, and the motor
-model and turntable load are assumptions. The [full record](examples/planetary_gearbox/README.md) has the numbers, the
+model and turntable load are assumptions. After the run a person spotted a corner in the housing that no normal cutter could
+make, so the housing and the plugin's machining check were both fixed. The [full record](examples/planetary_gearbox/README.md) has the numbers, the
 challenge list and the code.
 
 ## Try it

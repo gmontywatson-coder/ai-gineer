@@ -13,7 +13,7 @@ and the third corrected a line in the report.
 
 ## The design
 - 5:1 exactly: an 18-tooth sun, three 27-tooth planets and a fixed 72-tooth ring, 36 DP, 20 degrees
-- 2.55 x 2.55 inches, 2.03 inches long without the shaft, 1.14 lb without the motor
+- 2.55 x 2.55 inches, 2.03 inches long without the shaft, 1.15 lb without the motor
 - Housing: 6061-T6, CNC milled from several sides, 0.100 inch walls with sixteen 0.080 ribs
 - Gears: wire-cut 4140 steel, sun and planets nitrided. Carrier and 1/2 inch output shaft in one piece
 - Bearings: six R188-2RS in the planets, two R8-2RS on the shaft
@@ -30,7 +30,7 @@ and the third corrected a line in the report.
 | Planet to ring tooth contact | 2.43 | hand calculation |
 | Carrier and shaft, at the keyseat | 2.87 | FEA |
 | Planet pins | 14.7 | FEA |
-| Housing | 58 | FEA |
+| Housing | 59 | FEA |
 
 ## Assumed or not checked
 - Nobody has built or tested it.
