@@ -1,6 +1,5 @@
 """Independent check on the exported assembly STEP: reads the file back, never touches the build. Teeth: overlap and gap for every
-mesh as exported and through one tooth pitch of rotation. Then every pair of bodies: any overlap at all, since the gate does not measure pairs
-the build lists as allowed to touch."""
+mesh as exported and through one tooth pitch of rotation. Then every pair of bodies: any overlap at all, the ones the build allows included."""
 import sys, itertools, math
 from build123d import import_step, Rot, Pos, scale
 f = sys.argv[1]

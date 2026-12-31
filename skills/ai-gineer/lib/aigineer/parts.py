@@ -20,7 +20,8 @@ class Part:
     grade: str = ""              # alloy / grade / finish, e.g. "7075-T6 hard anodise"
     note: str = ""               # fits, tolerances, (est) flags
     tol: float = None            # worst-case surface tolerance (in); default from process
-    allow: tuple = ()            # pns this part may touch or run closer than the rule to
+    allow: tuple = ()            # pns this part may touch or run closer than the rule to. It lifts the gap rule, not the look: gear teeth
+                                 # that overlap fail all the same, and any other overlap is listed with its size
     simple: object = None        # simplified body (gear/pulley disk, screw envelope); default = shape
     qty: int = 1
     kit: str = ""                # parts of one bought assembly (a bearing's races): never checked against each other
@@ -43,7 +44,7 @@ class Part:
                                  # "inner_rotating" (shaft turns: press the shaft, slip the bore)
     build: tuple = ()            # printed parts: build direction (unit vector); default = least support area
     detail: object = None        # fine detail drawn only when it is needed: a function that takes the plain shape (or
-                                 # nothing) and returns the finished one (gear teeth, threads, knurl, tread, cast blends).
+                                 # nothing; lambda k=k: ... takes nothing) and returns the finished one (gear teeth, threads, knurl, tread, cast blends).
                                  # While iterating the part stands as its plain shape; the export always draws it.
     smooth: object = False       # a part whose form is meant to flow (swoops, cast or molded skins): True checks it for
                                  # creases, "g2" also for curvature jumps; export draws its reflection-stripe PNG
@@ -77,6 +78,9 @@ class Module:
         if part.mat not in MATERIALS:
             raise ValueError(f"{part.pn}: unknown material code {part.mat}")
         part.process = profiles.resolve(part.process)           # a name that moved into a profile stops here until it is chosen
+        from .buildcache import SHAPE_DEPS, SHAPE_SRC
+        part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md: asked before solids()
+        part.rests_on = SHAPE_DEPS.get(id(part.shape), {})      # hands back a new object for the same solid
         sols = part.shape.solids()
         if part.process == "bought" and len(sols) > 1 and all(x.is_valid for x in sols):
             part.shape = Compound(children=list(sols))       # a vendor STEP may hold several bodies
@@ -84,8 +88,6 @@ class Module:
             raise ValueError(f"{part.pn} {part.name}: must be one valid solid (got {len(sols)})")
         else:
             part.shape = sols[0]
-        from .buildcache import SHAPE_SRC
-        part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md
         if part.detail is not None:
             part._plain, part._detailed = part.shape, False
         part.shape.label = part.full_name
@@ -112,6 +114,9 @@ class Module:
         ok = getattr(self, "quality_ok", {})
         out = {}
         self.review = {}                 # flags that need the user's decision but do not fail the part
+        lines = self._allowed()[1]
+        if lines:
+            self.review["ALLOWED PAIRS"] = lines
         todo = self._part_units()
         got = self._solve(todo)
         quality = {self.parts[u["i"]].pn: got[u["key"]] for u in todo if u["kind"] == "part"}
@@ -465,7 +470,8 @@ class Module:
     def check(self, rule=CLEARANCE_MOVING, touch=1e-4, mode=None):
         """Every pair in different motion groups must clear 'rule' (or its designed gap in self.rules),
         at nominal AND worst case (gap minus both parts' surface tolerances). Pairs in the same group may
-        touch but must not overlap, unless one lists the other in allow. Returns a list of problems.
+        touch but must not overlap, unless one lists the other in allow. Gear teeth, once drawn, must not overlap whatever allow
+        says (_allowed). Returns a list of problems.
         mode: "full" (what you get unless check_changed is asking) measures whole solids, and is the only one a release rests
         on; "screen" is the working check's quick look."""
         P = self.parts
@@ -476,7 +482,7 @@ class Module:
             how, res = got[u["key"]]
             if res:
                 out.append(dict(a=P[u["i"]].full_name, b=P[u["j"]].full_name, **res))
-        return out
+        return out + self._allowed()[0]
 
     # ---------------- the work, cut into units that can run side by side (checkrun.py) ----------------
     def _how(self, mode=None):
@@ -508,7 +514,7 @@ class Module:
                     continue
                 if a.internal or b.internal or (a.kit and a.kit == b.kit):
                     continue
-                if b.pn in a.allow or a.pn in b.allow:      # an allowed pair can never report: no need to measure it
+                if b.pn in a.allow or a.pn in b.allow:      # allowed to touch or overlap: measured on its own, in _allowed
                     continue
                 need = self.rules.get((a.pn, b.pn), self.rules.get((b.pn, a.pn), rule))
                 moving = a.group != b.group
@@ -522,6 +528,61 @@ class Module:
                 units.append(dict(kind="pair", label=f"pair {a.pn} / {b.pn}", i=i, j=j, need=need, moving=moving, touch=touch,
                                   screen=mode == "screen", key=how + k, full=full + k))
         return units
+
+    def _allowed_units(self):
+        """The pairs an allow list takes out of the clearance check. What they share is still measured, on the real shapes: nothing else
+        would notice teeth drawn through each other, or a part put in the wrong place inside one it may touch."""
+        P, full = self.parts, self._how("full")[1]
+        pend = set(self.detail_pending())
+        boxes = [_bounds.box(p.shape) for p in P]
+        out = []
+        for i in range(len(P)):
+            for j in range(i + 1, len(P)):
+                a, b = P[i], P[j]
+                if not (b.pn in a.allow or a.pn in b.allow) or a.internal or b.internal or (a.kit and a.kit == b.kit):
+                    continue
+                if ("SC" in (a.mat, b.mat) and a.group == b.group) or a.pn in pend or b.pn in pend:
+                    continue                                # a stand-in says nothing about the overlap: the export draws the detail first
+                if any(boxes[i][k] > boxes[j][k + 3] or boxes[j][k] > boxes[i][k + 3] for k in range(3)):
+                    continue
+                k = "|allowed|" + "|".join(sorted((_part_key(a, _PAIR_FIELDS), _part_key(b, _PAIR_FIELDS))))
+                out.append(dict(kind="allowed", label=f"allowed pair {a.pn} / {b.pn}", i=i, j=j, key=full + k))
+        return out
+
+    def _allowed(self):
+        """(problems, review lines) for the allowed pairs. Drawn gear teeth that overlap are a problem: a mesh runs with a gap, and the STEP is
+        what gets cut. A press fit, a thread or a stand-in overlaps by design, so any other pair is listed with how much, for a person to read."""
+        import re
+        gear = lambda p: re.search(r"gear|pinion|rack|worm|bevel|crown|idler", p.name.lower()) and not re.search(r"bearing|race", p.name.lower())      # noqa: E731
+        P, bad, seen, plain = self.parts, [], [], []
+        units = self._allowed_units()
+        got = self._solve(units)
+        for u in units:
+            a, b, v = P[u["i"]], P[u["j"]], got[u["key"]]
+            c = next((c for x, y, c in getattr(self, "mesh_pairs", []) if {x, y} == {a.pn, b.pn}), None)
+            if v <= 1e-6:
+                continue
+            if c is not None or (a.group != b.group and gear(a) and gear(b)):
+                # teeth are there to judge when each gear has a face or more for every one of them; a tip-circle disk has a handful
+                need = c.teeth if c is not None else (12, 12)
+                fa, fb = (len(p.shape.faces()) for p in (a, b))
+                if min(fa, fb) >= min(need) and max(fa, fb) >= max(need):
+                    # two flanks in true contact share slivers of rounding: under about 0.0004 of depth at 20 DP is no overlap
+                    if v > max(1e-6, c.sliver if c is not None else 5e-6):
+                        bad.append(dict(a=a.full_name, b=b.full_name, kind="overlap", vol_in3=round(v, 6),
+                                        why="the drawn teeth run into each other: check the phase (mesh_phase), the center distance, the tooth "
+                                            "thinning and, on a small pinion, undercut"))
+                    continue
+                plain.append(f"{a.pn} / {b.pn}")
+                continue
+            part = v / max(min(_fp.volume(a.shape), _fp.volume(b.shape)), 1e-12)
+            seen.append(f"{a.pn} / {b.pn} {v:.2g} in^3 ({part:.0%} of the smaller" + (", and they move against each other" if a.group != b.group else "") + ")")
+        lines = []
+        if plain:
+            lines.append("a gear here is a plain disk, so whether the teeth clear each other was not measured: " + ", ".join(plain))
+        if seen:
+            lines.append("these overlap in the model and are allowed to; each should be a press fit, a thread or a stand-in you meant: " + "; ".join(seen))
+        return bad, lines
 
     def _part_units(self):
         from .hardware import VENDOR_VOL
@@ -622,7 +683,7 @@ class Module:
         """Run every pair, part and sweep in one go, so the workers stay busy to the end; check() and quality() then
         read the answers. The answers live in self._ready for this one check only. more: further units for the same run."""
         self._ready = {}
-        return self._solve(self._pair_units(rule) + self._part_units() + [u for _, us in self._sweep_units() for u in us] + list(more))
+        return self._solve(self._pair_units(rule) + self._allowed_units() + self._part_units() + [u for _, us in self._sweep_units() for u in us] + list(more))
 
     @contextmanager
     def _steady(self, what):
@@ -643,10 +704,9 @@ class Module:
     def _write_depends(self, root):
         """DEPENDS.md: each SPEC entry and the parts built from it (from the part cache's record of what each part
         function read). Change one entry and these are the parts that rebuild and get a new STEP."""
-        from .buildcache import all_deps
         by = {}
         for p in self.parts:
-            for path in all_deps(getattr(p, "built_by", "")):
+            for path in getattr(p, "rests_on", {}):
                 by.setdefault(path.rstrip("?"), set()).add(p.pn)
         if not by:
             return
@@ -672,10 +732,11 @@ class Module:
             if p.detail is None or getattr(p, "_detailed", False) or (only and p.pn not in only):
                 continue
             t0 = _t.time()
-            try:
-                takes = len(inspect.signature(p.detail).parameters)
+            try:                              # lambda k=k: ... only carries its own value: it doesn't ask for the plain shape
+                q = [x for x in inspect.signature(p.detail).parameters.values() if x.kind in (x.POSITIONAL_ONLY, x.POSITIONAL_OR_KEYWORD, x.VAR_POSITIONAL)]
+                takes = bool(q) and (q[0].kind == q[0].VAR_POSITIONAL or q[0].default is q[0].empty or q[0].default is None)
             except (TypeError, ValueError):
-                takes = 1
+                takes = True
             s = p.detail(p._plain) if takes else p.detail()
             sols = s.solids()
             if len(sols) != 1 or not sols[0].is_valid:
@@ -781,11 +842,12 @@ class Module:
     def mesh(self, c, pns=()):
         """A gear mesh check (gearcheck.mesh). Runs in package_check and in the full gate. pns: the two gears' part
         numbers; their teeth run inside each other's tip circle by design, so the pair is allowed in the clearance
-        check (the mesh check is what judges them)."""
+        check. The mesh check judges the layout, and once the teeth are drawn the gate measures that they don't overlap."""
         self.meshes = getattr(self, "meshes", []) + [c]
         if len(pns) == 2 and all(any(p.pn == x for p in self.parts) for x in pns):
             a, b = self.get(pns[0]), self.get(pns[1])
             a.allow = tuple(a.allow) + (b.pn,); b.allow = tuple(b.allow) + (a.pn,)
+            self.mesh_pairs = getattr(self, "mesh_pairs", []) + [(a.pn, b.pn, c)]
         return c
 
     # ---------------- export ----------------

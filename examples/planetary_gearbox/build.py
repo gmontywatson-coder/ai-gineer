@@ -15,8 +15,8 @@ import spec as S
 import sec_gears as G, sec_output as O, sec_housing as H, sec_motor as M
 assert S.SPEC_REV == "A"
 
-# Heat treat the library has no row for. Its mesh check reads yield from strength.py, so a surface treatment alone ("nitrided")
-# comes back as bending SF 0; the core and the case are given here as one grade.
+# The core and the case of the nitrided gears given as one grade, with the lower of the published contact limits (the library's own "nitrided"
+# row is a typical value and higher).
 NIT = "4140 HT, gas nitrided 0.010 case"
 strength.YIELD_PSI[NIT] = 95e3; strength.E_PSI[NIT] = 29.7e6; stress.POISSON[NIT] = 0.29
 gearcheck.CONTACT_PSI[NIT] = 150e3       # AGMA grade 1, nitrided through-hardened steel (doc, OPEN)
@@ -207,8 +207,9 @@ def build(m):
     m.add(Part("H-01", "Ribbed housing", "AL", "cnc_mill_3p2", hp, role="structure", grade="6061-T6, clear anodize type II (mask bores, seats and threads)",
                route="cnc_mill_3p2 6061-T6 billet: 2.75 x 2.75 x 2.25, two holdings on an indexed 5-axis for 4 off; a casting pattern costs more than four billets",
                tool_axes=((0, 0, 1), (1, 0, 0), (0, 1, 0)), qty=1,
-               note="governor: fit (R8 seats, ring seat, NEMA 23 pattern) and 0.10 machined wall; sixteen 0.080 ribs tie flange to flange. Ribs cut from the four sides with a 5/16 "
-                    "cutter, R0.030 corner (R0.085 ball for the outer bays); corners R0.120 and R0.180; one tangent dome over the carrier. Bearing seats and ring seat bored in one setup from the motor side "
+               note="governor: fit (R8 seats, ring seat, NEMA 23 pattern) and 0.10 machined wall; sixteen 0.080 ribs tie flange to flange. Slots cut from the four sides: rough with a "
+                    "5/16 end mill, finish with a 1/8 ball where the outer slots end R0.085, a 3/16 ball in the middle ones, R0.120: the dome is steep to these tools, so its corners against the ribs are the tool's "
+                    "own radius. The middle slots start above the ring gear, where they are deep enough for that tool; corners R0.120 and R0.180; one tangent dome over the carrier. Bearing seats and ring seat bored in one setup from the motor side "
                     "except the upper R8 seat, indicated to the lower one. Seat corners R0.010 max",
                allow=("R-01", "H-02", "C-04a", "C-04b", "B-01a", "B-01b", "B-01c", "B-01d"), load="inner_rotating",
                gdt=("A: motor mounting face, flat 0.002 (fit: seals on the motor flange)",

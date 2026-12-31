@@ -74,7 +74,7 @@ R = dict(
 )
 # ---- housing ----
 H = dict(half=1.275, corner=0.360, wall=0.100, neck=0.7225, dome_top=1.240, flange=0.320, front_pilot_r=0.750,
-         rib_t=0.080, bay_w=0.375, bay_r=0.180, corner_r=0.120, corner_v=0.180, floor_r=0.085, floor_c=0.030, ch=0.020, rib_ch=0.012)
+         rib_t=0.080, bay_w=0.375, bay_r=0.180, corner_r=0.120, corner_v=0.180, floor_r=0.085, dome_r=0.120, mid_z=0.920, ch=0.020, rib_ch=0.012)
 SCREW = "#10-32"                    # one thread for the whole gearbox: the size that fits a NEMA 23 hole
 SCREW_L = 0.500
 BRG_OUT, BRG_PLANET = "R8-2RS", "R188-2RS"
@@ -124,8 +124,8 @@ CHALLENGES = {
         alternative="STEPPERONLINE EG23-G5-D8: 5:1, 15 arcmin, 248 lbf-in, $34.09 each (their page, 2026-12-30). Differs: 14 mm output, 8 mm input, 1.89 lb",
         verdict="challenge", answer=_WAIT + ". Worth asking first: it does the job unless the 1/2 in shaft, the size or making it is the point"),
     "quarter_inch_walls": dict(given="1/4 in thick housing walls so it lasts", who=REQUESTER, owner="assumed",
-        cost="0.76 lb and 2.85 in square with 0.25 walls round the same insides, against 0.50 lb and 2.55 in",
-        alternative="0.100 wall with sixteen 0.080 ribs: 0.50 lb, 2.55 in square, stress SF 58 by FEA. What wears is the teeth (contact SF 1.52) and bearings, not the wall",
+        cost="0.76 lb and 2.85 in square with 0.25 walls round the same insides, against 0.51 lb and 2.55 in",
+        alternative="0.100 wall with sixteen 0.080 ribs: 0.51 lb, 2.55 in square, stress SF 58 by FEA. What wears is the teeth (contact SF 1.52) and bearings, not the wall",
         verdict="drop", answer="dropped: they said they 'were going to', and asked for judgment. The want (it lasts) is met where wear happens. " + _WAIT),
     "all_steel_inside": dict(given="everything inside made of steel", who=REQUESTER, owner="assumed",
         cost="steel pilot ring +0.06 lb for a part that carries 0 lbf; steel alone does not give life: plain 4140 teeth reach contact SF 1.21",

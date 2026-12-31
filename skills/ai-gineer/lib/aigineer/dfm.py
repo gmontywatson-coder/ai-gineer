@@ -12,6 +12,7 @@ Numbers are (est) shop defaults from public DFM guides; tune them in DFM below, 
 import math
 import re
 from build123d import GeomType, Vector
+from .kernel import forget_probe, probe_of
 
 DFM = dict(
     inside_r_min=0.005,       # guide: absolute minimum inside corner radius (tiny tools, slow, special order)
@@ -57,6 +58,11 @@ def _edge_map(shape):
     return m
 
 
+def _in(shape, q):
+    """shape.is_inside(q), without loading the shape again for every point"""
+    return probe_of(shape).inside(q)
+
+
 def _concave(shape, p, na, nb, eps=2e-3):
     """True if the edge at p is an inside (concave) corner: both points pushed off the edge along the two
     normal differences land in material. Convex edges: both land outside."""
@@ -64,13 +70,54 @@ def _concave(shape, p, na, nb, eps=2e-3):
     if d1.length < 1e-6:
         return False
     try:
-        return shape.is_inside(p + d1.normalized() * eps) and shape.is_inside(p + d2.normalized() * eps)
+        return _in(shape, p + d1.normalized() * eps) and _in(shape, p + d2.normalized() * eps)
     except Exception:
         return False
 
 
+def _way_in(shape, starts, out):
+    """True only when every start point is in the air and nothing is above it along out. Anything the kernel can't answer is a no."""
+    try:
+        return all(probe_of(shape).clear(q, out) for q in starts)
+    except Exception:
+        return False
+
+
+def _from_another_side(shape, points, normals, along, axes):
+    """A part milled from several sides: can this inside corner be the foot of a wall, where a cutter coming from another listed side leaves
+    it by itself? normals: the two faces' outward normals at the corner. One of them has to be the floor of such a cut (it faces a listed
+    direction, and the corner runs square to it), and that cutter has to get in: nothing above the floor, at the corner and one small
+    tool diameter out from the wall, at every point given. One listed direction means no other side, so nothing is let off."""
+    if not axes or len(axes) < 2:
+        return False
+    for floor, wall in (normals, normals[::-1]):
+        if abs(floor.dot(wall)) > 0.02 or _par(floor, along) or not any(_par(floor, a, 2e-3) for a in axes):
+            continue
+        if _way_in(shape, [p + floor * 2e-3 + wall * w for p in points for w in (2e-3, DFM["inside_r_rec"], 2 * DFM["inside_r_rec"])], floor):
+            return True
+    return False
+
+
+def _foot_fillet(shape, f, ax, r, axes):
+    """The same question for a rounded corner: is this fillet the foot of a wall (cut by the corner of the tool), not a corner the tool's side goes round?"""
+    try:
+        ln = [e for e in f.edges() if e.geom_type == GeomType.LINE and _par(e.position_at(1) - e.position_at(0), ax.direction, 2e-3)]
+        if len(ln) != 2:
+            return False
+        n = [f.normal_at(e.position_at(0.5)).normalized() for e in ln]
+        mid = [ax.position + ax.direction * (ln[0].position_at(t) - ax.position).dot(ax.direction) for t in (0.05, 0.5, 0.95)]     # the fillet's own axis
+        for floor, wall in ((n[0], n[1]), (n[1], n[0])):
+            if abs(floor.dot(wall)) < 0.02 and any(_par(floor, a, 2e-3) for a in axes) and not _par(floor, ax.direction):
+                if _way_in(shape, [c + wall * w for c in mid for w in (0.0, 2 * DFM["inside_r_rec"])], floor):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def sharp_inside_corners(shape, axes, limit=4000):
-    """Concave straight edges between two flat faces that run along a milling axis: an end mill can't cut them."""
+    """Concave straight edges between two flat faces that run along a milling axis: an end mill can't cut them. On a part milled from several
+    sides, not the ones another listed side cuts as the foot of a wall."""
     hits = []
     for i, (k, lst) in enumerate(_edge_map(shape).items()):
         if i > limit:
@@ -90,7 +137,7 @@ def sharp_inside_corners(shape, axes, limit=4000):
             continue
         if abs(na.dot(nb)) > 0.999:
             continue
-        if _concave(shape, p, na, nb):
+        if _concave(shape, p, na, nb) and not _from_another_side(shape, [e.position_at(t) for t in (0.05, 0.5, 0.95)], (na, nb), d, axes):
             hits.append(p)
     return hits
 
@@ -105,6 +152,22 @@ def _cyl(face):
     except Exception:
         r = None
     return ax, r
+
+
+def _drilled(shape, ax, r, f):
+    """A round hole that something else breaks into is still a hole: somewhere along this face the bore is whole all the way round."""
+    d = ax.direction
+    u = d.cross(Vector(1, 0, 0)) if abs(d.X) < 0.9 else d.cross(Vector(0, 1, 0)); u = u.normalized(); v = d.cross(u)
+    zs = [(e.position_at(t) - ax.position).dot(d) for e in f.edges() for t in (0.0, 0.5)]
+    try:
+        for t in (0.1, 0.5, 0.9):
+            c = ax.position + d * (min(zs) + (max(zs) - min(zs)) * t)
+            ring = [u * math.cos(k * math.pi / 6) + v * math.sin(k * math.pi / 6) for k in range(12)]
+            if all(_in(shape, c + q * (r + 2e-3)) for q in ring) and not any(_in(shape, c + q * (r - 2e-3)) for q in ring):
+                return True
+    except Exception:
+        pass
+    return False
 
 
 def small_inside_radii(shape, axes, r_lim):
@@ -126,7 +189,7 @@ def small_inside_radii(shape, axes, r_lim):
         # concave when the axis lies outside the material
         p_axis = ax.position + ax.direction * (c - ax.position).dot(ax.direction)
         try:
-            if not shape.is_inside(p_axis):
+            if not _in(shape, p_axis) and not (axes and len(axes) > 1 and _foot_fillet(shape, f, ax, r, axes)) and not _drilled(shape, ax, r, f):
                 out.append((r, c))
         except Exception:
             continue
@@ -148,7 +211,7 @@ def deep_holes(shape):
         c = f.center()
         p_axis = ax.position + ax.direction * (c - ax.position).dot(ax.direction)
         try:
-            if shape.is_inside(p_axis):
+            if _in(shape, p_axis):
                 continue        # axis inside material: a boss, not a hole
         except Exception:
             continue
@@ -695,7 +758,7 @@ def corner_depths(shape, axes):
         c = f.center()
         p_axis = ax.position + ax.direction * (c - ax.position).dot(ax.direction)
         try:
-            if shape.is_inside(p_axis):
+            if _in(shape, p_axis) or (axes and len(axes) > 1 and _foot_fillet(shape, f, ax, r, axes)) or _drilled(shape, ax, r, f):
                 continue
         except Exception:
             continue
@@ -733,6 +796,18 @@ def machining_issues(part, proc):
     if len(radii) > MACH["radius_family"]:
         out.append(REVIEW + f"DFM {proc}: {len(radii)} different inside radii ({', '.join(f'{r:.3f}' for r in radii[:6])}"
                    f"{'...' if len(radii) > 6 else ''}): each is a tool change; use 3 at most (one radius family)")
+    if proc in MILLED:                                 # corners at a slant to the tool: a wall meeting a slope (toolfit.py)
+        from .toolfit import corners
+        lo, hi = MACH["r_depth"]
+        slant = corners(shape, axes, lo)
+        for lst, sev in (([x for x in slant if x["depth"] > hi * x["tool"]], ""), ([x for x in slant if x["depth"] <= hi * x["tool"]], REVIEW)):
+            if lst:
+                x = lst[0]; c = x["p"]; d = x["axis"]
+                out.append(sev + f"DFM {proc}: {len(lst)} inside corner(s) where a wall meets a slope, e.g. R{x['r']:.3f} near ({c.X:.2f}, {c.Y:.2f}, "
+                           f"{c.Z:.2f}), {x['slant']:.0f} deg off a tool coming along ({-d.X:.0f}, {-d.Y:.0f}, {-d.Z:.0f}): on a slope that steep the tool's own "
+                           f"radius makes the corner, not its bottom edge. The biggest that fits is R{x['tool']:.3f}, {x['depth']:.2f} deep "
+                           f"({x['depth'] / (2 * max(x['tool'], 1e-6)):.1f}x its diameter); make the corner about R{x['depth'] / (lo if sev else hi):.2f}, make it shallower, or name a "
+                           "tool direction that sees it square (tool_axes=)")
     if proc in TURNED:
         tiny = [x for x in small_inside_radii(shape, None, MACH["turn_r_min"]) ]
         if tiny:
@@ -820,6 +895,14 @@ def element_issues(part, proc):
 
 
 def dfm_issues(part):
+    forget_probe()
+    try:
+        return _dfm_issues(part)
+    finally:
+        forget_probe()
+
+
+def _dfm_issues(part):
     from .quality import REVIEW
     probs = []
     proc = (part.process or "").split("+")[0].strip()

@@ -81,6 +81,12 @@ find out which before you act on either.
   case first (is it stall, or the current limit the controller really allows?), then the pitch and face, then the
   ratio split, and only then reach for a harder treatment. Allowable contact stresses are typical values (est).
 - `m.package_check()` runs every declared mesh on plain disks; the full gate runs them again.
+- A case-hardened gear is two materials: `grade1="nitrided", core1="4140 HT 28-32 HRC"`. The surface takes the contact, the core the
+  bending. A grade with no strength on file fails, and the line says which number is missing.
+- Once the teeth are drawn, the gate measures that they don't run into each other, in the position they are drawn. `allow=` lifts the gap rule
+  for the pair and nothing else. A gear left as a plain disk is named as not measured.
+- Any other allowed pair that overlaps is listed under ALLOWED PAIRS with how much. Read that list: each line should be a press fit, a thread
+  or a stand-in you meant.
 
 ## Bent sheet: does the blank exist? (`sheetflat.py`, runs in the gate for `sheet_metal`)
 A bent part is made backwards: a flat blank is cut, then bent one line at a time. A 3D model can look finished and

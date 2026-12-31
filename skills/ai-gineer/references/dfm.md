@@ -19,6 +19,13 @@ and how will someone check it?
   sharp. Minimum 0.005 (tiny tool, slow, special order); use 0.030 or more (standard tools); 0.060 in deep
   pockets so a stiffer tool can reach. Use one radius size across a part where you can: each size is a tool change.
   (Gate: sharp inside corner = fail; under 0.005 = fail; under 0.030 = review.)
+- **A wall that meets a slope needs the cutter's whole radius.** A bull nose leaves its small corner radius only where the floor is about
+  square to the tool. On a steep floor (a dome, a ramp, a drafted wall seen from the end) it leaves close to its full radius, so a small
+  fillet there needs a tiny ball, and that ball has to reach the bottom. Draw the web a stiff cutter leaves, make the pocket shallower, or
+  give the tool a direction that sees the corner square. (Gate, `toolfit.py`: the biggest tool that gets to within 0.005 of the drawn corner
+  against how deep it sits: over 5x its radius = fail, over 3x = review. Each corner is judged from the best direction in `tool_axes=`.)
+- **List every direction a tool comes from** (`tool_axes=`). A flat floor cut from the side may meet its wall in a sharp corner: that is what
+  an end mill leaves. The gate lets it off only when that side is listed and nothing stands in the tool's way.
 - **Outside edges get a small break.** Knife edges chip in handling. Add 0.005 to 0.015 outside fillets or
   chamfers; shops add them anyway, so model them. (Gate: knife edges under 25 deg fail.)
 - **Walls**: 0.020 is the floor in machining, 0.080 is comfortable; thin walls chatter and move. (Gate: process

@@ -51,6 +51,7 @@ _MISSING = _Missing()
 _last_path = {}       # "file:<name>" -> the path it was read from
 DEPMAP = {}           # cached function id -> {spec path: value hash} from its last build or load
 SHAPE_SRC = {}        # id(shape) -> cached function id, so a Part knows which function made its shape
+SHAPE_DEPS = {}       # id(shape) -> {spec path: value hash} for that one shape, its stages included: one function can draw two parts
 VIA = {}              # cached function id -> the cached functions whose shapes it took as arguments (stages)
 
 
@@ -628,7 +629,7 @@ def part_cache(fn=None, *, cache=True, spec=None):
                         _last_path.setdefault(k, p_)
                     DEPMAP[fid] = idx["deps"]
                     _via(fid, args, kw)
-                    _tag(res, fid)
+                    _tag(res, fid, idx["deps"], args, kw)
                     STATS["hits"] += 1
                     STATS["seconds_loaded"] += time.time() - t0
                     return res
@@ -666,7 +667,7 @@ def part_cache(fn=None, *, cache=True, spec=None):
             pass
         DEPMAP[fid] = rec
         _via(fid, args, kw)
-        _tag(res, fid)
+        _tag(res, fid, rec, args, kw)
         STATS["built"] += 1
         STATS["seconds_built"] += time.time() - t0
         MISSES.append((fid, why or "first build", round(time.time() - t0, 2)))
@@ -697,21 +698,22 @@ def _file_hash(path):
         return "missing"
 
 
-def _tag(res, fid):
+def _given(args, kw):
+    return [x for v in list(args) + list(kw.values()) for x in (v if isinstance(v, (tuple, list)) else (v,))]
+
+
+def _tag(res, fid, rec, args, kw):
     from build123d import Shape
+    deps = dict(rec)
+    for x in _given(args, kw):
+        deps.update(SHAPE_DEPS.get(id(x), {}))
     for s in (res if isinstance(res, (tuple, list)) else (res,)):
         if isinstance(s, Shape):
-            SHAPE_SRC[id(s)] = fid
+            SHAPE_SRC[id(s)] = fid; SHAPE_DEPS[id(s)] = deps
 
 
 def _via(fid, args, kw):
-    src = []
-    for v in list(args) + list(kw.values()):
-        for x in (v if isinstance(v, (tuple, list)) else (v,)):
-            f = SHAPE_SRC.get(id(x))
-            if f and f != fid:
-                src.append(f)
-    VIA[fid] = src
+    VIA[fid] = [f for f in (SHAPE_SRC.get(id(x)) for x in _given(args, kw)) if f and f != fid]
 
 
 def all_deps(fid, seen=None):

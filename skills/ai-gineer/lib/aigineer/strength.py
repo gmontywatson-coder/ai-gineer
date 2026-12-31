@@ -11,12 +11,12 @@ import math
 YIELD_PSI = {   # (est) typical minimum yield
     "6061-T6": 40e3, "7075-T6": 73e3, "4140 HT 28-32 HRC": 95e3, "4140 annealed": 60e3, "17-4 H900": 170e3,
     "1018": 53e3, "Ti-6Al-4V": 120e3, "Ti-6Al-4V LPBF": 125e3, "AZ91D": 22e3, "PA12 SLS": 6.5e3,
-    "SAE 841": 15e3, "alloy steel screw (12.9)": 160e3,
+    "SAE 841": 15e3, "bronze": 20e3, "POM": 9e3, "alloy steel screw (12.9)": 160e3,
 }
 E_PSI = {       # (est) typical tensile modulus
     "6061-T6": 10.0e6, "7075-T6": 10.4e6, "4140 HT 28-32 HRC": 29.7e6, "4140 annealed": 29.7e6,
     "17-4 H900": 28.5e6, "1018": 29.7e6, "Ti-6Al-4V": 16.5e6, "Ti-6Al-4V LPBF": 16.5e6,
-    "AZ91D": 6.5e6, "PA12 SLS": 0.23e6, "SAE 841": 10.0e6, "alloy steel screw (12.9)": 30.0e6,
+    "AZ91D": 6.5e6, "PA12 SLS": 0.23e6, "SAE 841": 10.0e6, "bronze": 14.5e6, "POM": 0.4e6, "alloy steel screw (12.9)": 30.0e6,
 }
 
 

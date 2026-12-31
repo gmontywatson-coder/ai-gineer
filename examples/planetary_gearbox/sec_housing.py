@@ -52,14 +52,15 @@ def _side(x): return Plane(origin=(x, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
 
 
 def bay(y0, y1, z0, z1, cor):
-    """The cut between two ribs, from the +x side: round ends, floor on the core or the neck flat, 0.030 corner-radius
-    cutter, rib edges broken 0.012."""
+    """The cut between two ribs, from the +x side: round ends, floor on the core or the neck flat, rib edges broken 0.012.
+    The dome is steep to this cutter, so where it meets a rib the corner is a wall meeting a wall: the ball's own radius makes it,
+    and floor_r / dome_r are that radius, not the small corner of a bull nose."""
     from build123d import loft
     H = S.H; a, ch, r = H["half"], H["rib_ch"], H["bay_r"]
     pts = lambda g: [(y0 - g, z0 - g), (y1 + g, z0 - g), (y1 + g, z1 + g), (y0 - g, z1 + g)]
     body = extrude(rounded_face(pts(0), r, _side(H["neck"])), a + 0.1 - H["neck"]).solids()[0]
     tool = max((body - cor).solids(), key=lambda s: s.volume)
-    tool = _soften(tool, a + 0.1, H["floor_c"] if y0 * y1 < 0 else H["floor_r"])       # the middle bay is only 0.065 deep over the barrel
+    tool = _soften(tool, a + 0.1, H["dome_r"] if y0 * y1 < 0 else H["floor_r"])       # the middle bay is the deepest: it gets the bigger one
     mouth = loft([rounded_face(pts(0), r, _side(a - ch)), rounded_face(pts(ch + 0.01), r + ch + 0.01, _side(a + 0.01))])
     return tool, mouth
 
@@ -105,7 +106,7 @@ def housing_plain():
     b = b + cyl(0, 0, H["front_pilot_r"], Z["front"] - 0.05, Z["boss_top"])
     cor = core()
     w, p = H["bay_w"], H["bay_w"] + H["rib_t"]
-    tools = [x for y in (-p, 0.0, p) for x in bay(y - w / 2, y + w / 2, z0, z1, cor)] + [corner(z0, z1, cor)] + corner_mouths(z0, z1)
+    tools = [x for y in (-p, 0.0, p) for x in bay(y - w / 2, y + w / 2, z0 if y else H["mid_z"], z1, cor)] + [corner(z0, z1, cor)] + corner_mouths(z0, z1)
     for q in range(4):
         for x in tools:
             b = b - Rot(0, 0, 90 * q) * x

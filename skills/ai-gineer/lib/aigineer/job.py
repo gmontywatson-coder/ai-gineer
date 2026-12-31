@@ -66,7 +66,7 @@ def summarize(path, job_id=None):
         for x in pr[:SHOW]:
             v = f"overlap {x.get('vol_in3')} in^3" if x["kind"] == "overlap" else \
                 f"{x.get('nominal')} nominal, {x.get('worst')} worst, needs {x.get('need')}"
-            L.append("    " + _short(f"{x['a'].split()[0]} / {x['b'].split()[0]}: {v}"))
+            L.append("    " + _short(f"{x['a'].split()[0]} / {x['b'].split()[0]}: {v}" + (f". {x['why'].capitalize()}" if x.get("why") else "")))
         if len(pr) > SHOW:
             L.append(f"    and {len(pr) - SHOW} more in check.json")
     for k, v in c.get("quality", {}).items():

@@ -68,6 +68,12 @@ def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=N
     return how, None
 
 
+def allowed_unit(a, b):
+    """The volume two bodies share, when their part numbers are on each other's allow list: that lifts the gap rule and nothing else."""
+    ov = own(a) & own(b)
+    return sum(s.volume for s in ov.solids()) if ov else 0.0
+
+
 def _screened(a, b, ida, idb, gate, moving, t):
     """(distance or None, "near"), (None, "rough") when a mesh bound clears the pair, or (None, "measured"): measure it whole."""
     from . import nearby
@@ -148,6 +154,11 @@ def run_unit(u, part, t):
         from .fingerprint import exact
         return pair_unit(a.shape, b.shape, exact(a.shape), exact(b.shape), a.surface_tol, b.surface_tol,
                          u["need"], u["moving"], u["touch"], u.get("screen", False), t)
+    if k == "allowed":
+        t0 = time.perf_counter()
+        r = allowed_unit(part(u["i"]).shape, part(u["j"]).shape)
+        t["overlap boolean"] = time.perf_counter() - t0
+        return r
     if k == "part":
         from .quality import part_issues
         t0 = time.perf_counter()
@@ -201,7 +212,7 @@ def _join(rs):
 
 
 def _touches(u):
-    return ([u["i"], u["j"]] if u["kind"] == "pair" else list(u["moving"]) + [u["o"]] if u["kind"] == "sweep"
+    return ([u["i"], u["j"]] if u["kind"] in ("pair", "allowed") else list(u["moving"]) + [u["o"]] if u["kind"] == "sweep"
             else list(u["parts"]) if u["kind"] == "step" else [u["i"]])
 
 
@@ -269,7 +280,7 @@ def save_costs(new):
 def _guess(u, parts, nf):
     """seconds, roughly, from face counts; replaced by the measured time after the first run"""
     f = [nf(i) for i in _touches(u)]
-    if u["kind"] == "pair":
+    if u["kind"] in ("pair", "allowed"):
         return 0.01 + 2e-5 * f[0] * f[1]
     if u["kind"] == "sweep":
         return 0.05 + 4e-5 * sum(f[:-1]) * f[-1] * 4

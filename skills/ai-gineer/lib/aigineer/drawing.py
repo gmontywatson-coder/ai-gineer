@@ -17,7 +17,7 @@ Views are hidden-line projections of the solid (front, top, right in third-angle
 dimension lines: geometry comes from the STEP, and the critical features table names each controlled feature, its
 tolerance, its datum and why. Shops quote from exactly that ("critical dimensions only" drawings).
 """
-import math, re, warnings
+import math, os, re, warnings
 
 # Default tolerance blocks by process family (in). From references/drawings.md section 1.
 TOL_BLOCK = {
@@ -157,19 +157,13 @@ def drawing(part, path, stacks=(), finish="", qty="", inspect="ballooned (table)
             ax.set_xlim(cx - ext * sl[2] * 17 / 2, cx + ext * sl[2] * 17 / 2)
             ax.set_ylim(cy - ext * sl[3] * 11 / 2, cy + ext * sl[3] * 11 / 2)
         ax.set_title(name + ("" if name == "ISO" else (f"  (scale {1 / ext:.2g}:1)" if ext < 1 else f"  (scale 1:{ext:.2g})")), fontsize=9, loc="left")
-    # critical features table
+    # critical features table and notes: blocks of (text, size, weight, family, drop), a callout or a note never split over two sheets
     rows = callouts(part, stacks)
-    tx = fig.add_axes([0.63, 0.40, 0.34, 0.54]); tx.axis("off")
-    y = 0.98
-    tx.text(0, y, "CRITICAL FEATURES (INSPECT THESE)", fontsize=10, weight="bold", va="top"); y -= 0.05
-    if not rows:
-        tx.text(0, y, "None: every feature to the default block.", fontsize=8, va="top"); y -= 0.04
-    for i, (text, tol, why) in enumerate(rows, 1):
-        line = f"{i}. {text}" + (f"  [why: {why}]" if why and why not in text else "")
-        for chunk in _wrap(line, 70):
-            tx.text(0, y, chunk, fontsize=7.5, va="top", family="monospace"); y -= 0.035
-    y -= 0.02
-    tx.text(0, y, "NOTES", fontsize=10, weight="bold", va="top"); y -= 0.05
+    small = lambda s: [(chunk, 7.5, "normal", "monospace", 0.035) for chunk in _wrap(s, 70)]      # noqa: E731
+    head = lambda s: (s, 10, "bold", "sans-serif", 0.05)      # noqa: E731
+    table = [small(f"{i}. {text}" + (f"  [why: {why}]" if why and why not in text else "")) for i, (text, tol, why) in enumerate(rows, 1)]
+    table = table or [[("None: every feature to the default block.", 8, "normal", "sans-serif", 0.04)]]
+    table[0] = [head("CRITICAL FEATURES (INSPECT THESE)")] + table[0]
     fam = family(part)
     base = [f"1. MATERIAL: {part.grade or MATERIALS.get(part.mat, ('?',))[0]}",
             f"2. FINISH: {finish or 'as machined / as supplied'}" + (" (mask fits listed above)" if finish else ""),
@@ -178,9 +172,9 @@ def drawing(part, path, stacks=(), finish="", qty="", inspect="ballooned (table)
             "5. THREADS: UN 2B / METRIC 6H UNLESS NOTED; TAPPED DEPTH PER MODEL",
             f"6. INSPECT: {inspect}"]
     base += [f"{i}. {n}" for i, n in enumerate(notes, 7)]
-    for n in base:
-        for chunk in _wrap(n, 70):
-            tx.text(0, y, chunk, fontsize=7.5, va="top", family="monospace"); y -= 0.035
+    told = [small(n) for n in base]
+    told[0] = [("", 7.5, "normal", "monospace", 0.02), head("NOTES")] + told[0]
+    more = _column(fig, [0.63, 0.40, 0.34, 0.54], table + told, "CONTINUED ON SHEET 2")      # it ends above the title block
     # title block
     tb = fig.add_axes([0.63, 0.04, 0.34, 0.33]); tb.set_xticks([]); tb.set_yticks([])
     block = TOL_BLOCK[fam] if not iso2768 else ["ISO 2768-mK (GENERAL)"]
@@ -193,9 +187,49 @@ def drawing(part, path, stacks=(), finish="", qty="", inspect="ballooned (table)
         yy -= 0.075
     for b in block:
         tb.text(0.06, yy, b, fontsize=7.5, va="top", family="monospace"); yy -= 0.06
-    fig.savefig(path)
-    plt.close(fig)
+    sheets = [fig]
+    while more:
+        n = len(sheets) + 1
+        s = plt.figure(figsize=(17, 11)); s.patch.set_facecolor("white")
+        s.add_axes([0.02, 0.02, 0.96, 0.96], xticks=[], yticks=[])
+        s.text(0.05, 0.945, f"{part.pn}  {part.name}   REV {rev}   SHEET {n}: FEATURES AND NOTES, CONTINUED", fontsize=10, weight="bold", va="top")
+        for x in (0.05, 0.37, 0.67):
+            more = _column(s, [x, 0.06, 0.29, 0.86], more, "") if more else more
+        if more:
+            s.text(0.05, 0.035, f"CONTINUED ON SHEET {n + 1}", fontsize=9, weight="bold")
+        sheets.append(s)
+    if len(sheets) > 1:
+        fig.text(0.37, 0.945, f"SHEET 1 OF {len(sheets)}", fontsize=9, weight="bold", va="top")
+    if len(sheets) == 1 or not str(path).lower().endswith(".pdf"):
+        fig.savefig(path)
+        for n, s in enumerate(sheets[1:], 2):            # a picture holds one sheet: the rest go beside it
+            s.savefig("{0}_sheet{2}{1}".format(*os.path.splitext(str(path)), n))
+    else:
+        from matplotlib.backends.backend_pdf import PdfPages
+        with PdfPages(path) as pdf:
+            for s in sheets:
+                pdf.savefig(s)
+    for s in sheets:
+        plt.close(s)
     return drawing_issues(part, stacks)
+
+
+def _column(fig, box, blocks, more):
+    """Print blocks of lines down one column and stop before its end; what didn't fit comes back. The drops are in shares of the 0.54 high column
+    of sheet 1, so the lines sit as close on every sheet."""
+    ax = fig.add_axes(box); ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    k, y = 0.54 / box[3], 0.98
+    left = sum(b[4] for bl in blocks for b in bl) * k
+    end = 0.045 * k if more and left > y else 0.0          # room for the line that says there is more
+    for i, bl in enumerate(blocks):
+        h = sum(b[4] for b in bl) * k
+        if y - h < end and i:
+            if more:
+                ax.text(0, y - 0.005, more, fontsize=9, weight="bold", va="top")
+            return blocks[i:]
+        for text, size, weight, family_, drop in bl:
+            ax.text(0, y, text, fontsize=size, weight=weight, family=family_, va="top"); y -= drop * k
+    return []
 
 
 def _wrap(s, n):

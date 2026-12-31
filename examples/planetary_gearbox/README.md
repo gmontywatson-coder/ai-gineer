@@ -47,4 +47,11 @@ and the third corrected a line in the report.
   `drawings` folder. It needs all four packages from the main README and takes about 20 minutes. The STEP files aren't stored here because of their size.
 - `verify_step.py`: a separate check that reads the exported assembly back and turns the gears through one tooth
 
-These files are as the session wrote them, except that paths were made relative and a workaround for its own machine was taken out.
+## Changed after the run
+A person looking at the finished housing asked how an end mill could cut the small corners where the four middle slots meet the
+dome. It couldn't. The model had R0.030 there, about 0.44 deep on a slope only 21 degrees off the tool, and the biggest cutter that
+fits is under 3/32 across. The plugin's machining check had passed it, because it only looked at corners square to a tool or along it.
+- The plugin now looks at every inside corner the way the tool meets it, and fails that one.
+- The middle slots now start higher, where they're deep enough for a 3/16 ball, and end in R0.120. The housing gained 0.01 lb.
+
+Otherwise the files are as the session wrote them, except that paths were made relative and a workaround for its own machine was taken out.

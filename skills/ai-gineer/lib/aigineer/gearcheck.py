@@ -22,7 +22,14 @@ from .strength import YIELD_PSI, E_PSI, gear_tooth_stress
 CONTACT_PSI = {"4140 HT 28-32 HRC": 120e3, "4140 annealed": 85e3, "17-4 H900": 150e3, "1018": 75e3,
                "carburized 9310": 200e3, "carburized": 190e3, "nitrided": 170e3, "7075-T6": 45e3, "6061-T6": 30e3,
                "Ti-6Al-4V": 90e3, "PA12 SLS": 4e3, "POM": 8e3, "bronze": 50e3}
+# A surface treatment doesn't say what is under it, and a tooth breaks through its core. Yield of the core (psi) when only the treatment is
+# named, est, the low end of published bars: nitrided on 4140 HT, carburized on 8620, 9310 reheated to 1425 F. Name the core with core1=/core2=.
+CORE_PSI = {"nitrided": 95e3, "carburized": 100e3, "carburized 9310": 130e3}
 POISSON = 0.3
+
+
+def _yield(grade, core):
+    return YIELD_PSI.get(core) if core else YIELD_PSI.get(grade, CORE_PSI.get(grade))
 
 
 def _cp(g1, g2):
@@ -32,13 +39,16 @@ def _cp(g1, g2):
 
 
 def mesh(name, N1, N2, DP, center, torque1, grade1, grade2=None, axis=(0, 0, 1), face=(None, None), z1=None,
-         z2=None, pa=20.0, mode="running", extra=None, kv=1.5, sf_need=2.0, internal=False, src=""):
+         z2=None, pa=20.0, mode="running", extra=None, kv=1.5, sf_need=2.0, internal=False, src="", core1=None, core2=None):
     """center = ((x1, y1, z1), (x2, y2, z2)): the two gear axes (points on each). torque1 on gear 1 (in-lbf).
     face = (F1, F2) face widths; or give z1/z2 = (lo, hi) along the axis so the overlap is measured. mode 'running'
     allows the published extra center distance for slop (extra= overrides); 'precise' wants nominal.
-    internal=True for a ring gear (N2 the ring): center distance is (N2 - N1) / (2 DP)."""
-    grade2 = grade2 or grade1
+    internal=True for a ring gear (N2 the ring): center distance is (N2 - N1) / (2 DP).
+    A case-hardened gear is two materials: grade= names the surface (contact), core1= / core2= the steel under it (bending),
+    e.g. grade1="nitrided", core1="4140 HT 28-32 HRC". A grade with no strength on file fails: nothing was shown to hold."""
+    grade2, core2 = grade2 or grade1, core2 or (core1 if grade2 in (None, grade1) else None)
     c = Check(name, "gear mesh")
+    c.teeth, c.sliver = (N1, N2), 0.0                  # what the gate needs to judge the drawn teeth (parts._allowed)
     p1, p2 = center
     ax = axis
     n = math.sqrt(sum(a * a for a in ax)); ax = [a / n for a in ax]
@@ -72,6 +82,7 @@ def mesh(name, N1, N2, DP, center, torque1, grade1, grade2=None, axis=(0, 0, 1),
     if F <= 0:
         c.fails.append(f"{name}: the two gears' faces don't overlap along the axis ({F:.3f}): they don't mesh")
         return c
+    c.sliver = 3e-3 * F / DP ** 2
     if F < 0.8 * min(F1, F2):
         c.reviews.append(f"{name}: faces overlap {F:.3f} of {min(F1, F2):.3f}: the load rides on part of the tooth")
     # bending (Lewis, both gears, same tangential load)
@@ -79,8 +90,9 @@ def mesh(name, N1, N2, DP, center, torque1, grade1, grade2=None, axis=(0, 0, 1),
     Wt = torque1 / rp1
     sb1 = gear_tooth_stress(torque1, N1, DP, F, kv)
     sb2 = gear_tooth_stress(torque1 * N2 / N1, N2, DP, F, kv) if not internal else sb1 * 0.8
-    sf1 = YIELD_PSI.get(grade1, 0) / sb1 if sb1 else float("inf")
-    sf2 = YIELD_PSI.get(grade2, 0) / sb2 if sb2 else float("inf")
+    y1, y2 = _yield(grade1, core1), _yield(grade2, core2)
+    sf1 = (y1 or 0) / sb1 if sb1 else float("inf")
+    sf2 = (y2 or 0) / sb2 if sb2 else float("inf")
     # contact (Hertz on the pitch line, AGMA geometry factor I)
     mg = N2 / N1
     phi = math.radians(pa)
@@ -91,9 +103,17 @@ def mesh(name, N1, N2, DP, center, torque1, grade1, grade2=None, axis=(0, 0, 1),
     sfc = allow / sH
     c.values.update(Wt=Wt, bend_sf=(sf1, sf2), contact_psi=sH, contact_sf=sfc)
     c.lines.append(f"tangential load {Wt:,.0f} lbf at {torque1:,.0f} in-lbf; face {F:.3f}")
-    c.lines.append(f"bending SF {sf1:.2f} ({grade1}) / {sf2:.2f} ({grade2}); contact {sH:,.0f} psi vs "
+    n1, n2 = (g + (f" over {k}" if k else "") for g, k in ((grade1, core1), (grade2, core2)))
+    c.lines.append(f"bending SF {sf1:.2f} ({n1}) / {sf2:.2f} ({n2}); contact {sH:,.0f} psi vs "
                    f"{allow:,.0f} allowable (est) = SF {sfc:.2f}")
-    for label, v in (("bending", min(sf1, sf2)), ("contact", sfc)):
+    lost = [f"yield for '{k or g}' (bending: name the steel under a surface treatment with core1= or core2=, or add it to strength.YIELD_PSI)"
+            for g, k, y in dict.fromkeys(((grade1, core1, y1), (grade2, core2, y2))) if not y]
+    lost += [f"contact stress for '{g}' (add it to gearcheck.CONTACT_PSI)" for g in dict.fromkeys((grade1, grade2)) if not CONTACT_PSI.get(g)]
+    if lost:
+        c.fails.append(f"{name}: the teeth are not shown to hold: no allowable on file for " + ", nor ".join(lost))
+    for label, v, known in (("bending", min(sf1, sf2), y1 and y2), ("contact", sfc, CONTACT_PSI.get(grade1) and CONTACT_PSI.get(grade2))):
+        if not known:
+            continue
         if v < 1.0:
             c.fails.append(f"{name}: tooth {label} SF {v:.2f} under 1 at {torque1:,.0f} in-lbf. Before more face or a "
                            f"harder treatment, ask whether the load, the pitch or the ratio split is the real one")
