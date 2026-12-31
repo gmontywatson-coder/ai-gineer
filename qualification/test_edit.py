@@ -342,6 +342,28 @@ class Shared(unittest.TestCase):
             o = go("--set", "BORE.left=0.35in"); self.assertEqual((o.returncode, moved()), (0, ["B-01"]), o.stdout)
             dep = open(os.path.join(t, "out", "a", "DEPENDS.md")).read(); self.assertIn("BORE.left: B-01\n", dep); self.assertIn("BORE.right: B-02\n", dep); self.assertIn("T: B-01, B-02", dep)
 
+    def test_a_part_the_notes_miss(self):
+        """T: B-01 from the cache, B-02 drawn outside it. U: B-01, and B-03 by way of a value worked out in the section. A and C: one part each"""
+        with tempfile.TemporaryDirectory() as t:
+            spec, sec, out = (os.path.join(t, x) for x in ("spec.py", "sec_a.py", "out")); src = "T = 0.5\nU = 2.0\nA = 0.3\nC = 0.3\nEDIT = {k: dict(unit='in', least=0.1, most=3) for k in 'TUAC'}\n"; open(spec, "w").write(src)
+            open(sec, "w").write("import os\nfrom aigineer import *\nfrom aigineer.edit import feature\nimport spec\nS = track(spec)\nW = S.U / 2\n@feature('one')\ndef one():\n    return box(0, S.U, 0, 2, 0, S.T) - cyl(1, 1, S.A / 2, -1, 4)\n"
+                "@feature('three')\ndef three():\n    return box(20, 22, 0, 2, 0, W) - cyl(21, 1, S.C / 2, -1, 4)\nm = Module('a')\nfor pn, x in (('B-01', one()), ('B-02', box(10, 12, 0, 2, 0, S.T)), ('B-03', three())):\n"
+                "    m.add(Part(pn, 'Plate', 'AL', 'cnc_mill', x, role='structure'))\nm.export(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out'), previews=False)\n")
+            go = lambda do, *a: run("-m", "aigineer.edit", do, sec, *a, cwd=t); self.assertEqual(run(sec, cwd=t).returncode, 0); was = release.listing(out)
+            for do in ("try", "release"):
+                for k, v, other in (("T", "0.6in", "B-02"), ("U", "2.2in", "B-03")):
+                    o = go(do, "--set", f"{k}={v}"); self.assertEqual(o.returncode, 2, o.stdout); self.assertIn(f"{k} shapes B-01, and {other} moved as well: say --all", o.stdout)
+                    self.assertEqual((open(spec).read(), release.listing(out)), (src, was))
+            self.assertEqual(go("try", "--set", "T=0.6in", "--all").returncode, 0)
+            open(spec, "w").write(src.replace("C = 0.3", "C = 0.4"))                   # somebody else's change to B-03, accepted and not released: it isn't this edit's doing
+            o = go("try", "--set", "A=0.35in"); self.assertEqual(o.returncode, 0, o.stdout); o = go("try", "--set", "T=0.6in"); self.assertEqual(o.returncode, 2); self.assertIn("B-02 moved as well", o.stdout)
+            open(spec, "w").write(src); o = go("release", "--set", "A=0.35in"); self.assertEqual(o.returncode, 0, o.stdout); self.assertIn("A = 0.35", open(spec).read())
+            o = go("release", "--set", "T=0.6in", "--all"); self.assertEqual(o.returncode, 0, o.stdout); self.assertIn("B-02: ", o.stdout)
+
+    def test_reach(self):
+        r = edit.reach; self.assertEqual(r([["A"]], ["A", "B", "C"], ["B"], True), (["A"], ["B", "C"])); self.assertEqual(r([["A"]], ["A", "B", "C"], ["B"], False), (["A"], ["B"]))
+        self.assertEqual(r([["A"]], None, ["B"], False), (["A"], [])); self.assertEqual(r([[]], ["B", "C"], [], False), ([], ["B", "C"])); self.assertEqual(r([["A"], None], ["A", "C"], [], False), (["A"], ["C"]))
+
 
 class SinceTheLastRelease(unittest.TestCase):
     """every export says what differs from the one before it, with nothing asked for and nothing written down first"""

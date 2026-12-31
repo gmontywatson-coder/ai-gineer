@@ -14,7 +14,7 @@ skill's folder, beside this one. Put `../ai-gineer/lib`, as a full path, on `PYT
    and put the new figure, or why the old one holds, in the part's `note=` now. Afterwards costs a second release.
 4. **A number that is already there:**
    `python3 -m aigineer.edit release sec_x.py --set "RELIEF.left.depth-=2mm"` (`=` sets it, `-=` and `+=` step it; say `in` or `mm`)
-   It changes that number, makes the full checked release, and prints what was taken and added, any new flag, and any strength figure left behind. If it can't make the release it puts the number back. It stops when the number shapes more than one part: `--all` if
+   It changes that number, makes the full checked release, and prints what was taken and added, any new flag, and any strength figure left behind. If it can't make the release it puts the number back. It stops when the number shapes more than one part, or when another part moved with it: `--all` if
    that was meant. A number two features share gets split first, so that the one not asked about keeps its own. To look before you commit to a value, `try` in place of `release`.
    **New geometry, or a change to how something is made:** follow `../ai-gineer/references/local-edits.md`.
 5. **Read how far the comparison got** before you say that anything stayed the same. Each changed part has one of these under "Since the last release":

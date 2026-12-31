@@ -24,7 +24,7 @@ On the command line, from the folder you always run in:
     python3 -m aigineer.edit compare old.step new.step                            what was taken and added between two files
 
 PREVIEW: drawn and compared, nothing checked. CHECKED: the working check as well (check_changed). Only m.export() makes a release."""
-import argparse, ast, json, math, os, re, shutil, sys, time
+import argparse, ast, hashlib, json, math, os, re, shutil, sys, time
 
 FEATURES = {}            # feature name -> dict(fid, does, datum, check, file, line, fn), in the order they are defined
 STAGES = ("preview", "check", "map")
@@ -119,6 +119,30 @@ def index(m, spec=None):
 def drives(m, path):
     """part numbers whose shape rests on this SPEC entry"""
     return [p.pn for p in m.parts if any(x.rstrip("?") == path or x.startswith(path + ".") for x in getattr(p, "rests_on", {}))]
+
+
+def reach(driven, moved, unrecorded, alone):
+    """driven: for each number in the edit, the parts its notes name. -> (part numbers an edit shapes by the build's own notes, the others it may have moved). The notes miss a part drawn outside the cache, and one
+    drawn from a value that was worked out from the number somewhere else. What moved since the last release misses neither. alone: this edit is the only
+    change since then, so whatever moved, it moved. If it isn't, a part with notes that don't name the number moved for the other change, and only the
+    ones nobody has notes on are added."""
+    known, moved = set().union(*(d or () for d in driven)), set(moved or [])
+    return sorted(known), sorted((moved if alone or not all(driven) else moved & set(unrecorded)) - known)
+
+
+def unrecorded(m):
+    """part numbers drawn outside the part cache: nothing says what they rest on"""
+    return [p.pn for p in m.parts if not getattr(p, "built_by", "")]
+
+
+def only_change(released, now, spec_name, before):
+    """Is the edited number all that differs from the release in this folder? now: source() of this build. before: SHA-256 of the SPEC without the edit"""
+    from .parts import _lib_version
+    try:
+        man = json.load(open(os.path.join(released, "manifest.json")))
+    except (OSError, ValueError):
+        return False
+    return man.get("lib") == _lib_version() and bool(man.get("source")) and man["source"] == {**now, spec_name: before}
 
 
 def map_text(m, spec=None):
@@ -690,7 +714,7 @@ def stop_short(m, stage, out_dir):
         print(f"no picture ({type(e).__name__}: {str(e)[:80]})")
     mr = m.mass_report()
     at = lambda p: [round(v, 4) for b in [p.shape.bounding_box()] for v in (b.min.X, b.max.X, b.min.Y, b.max.Y, b.min.Z, b.max.Z)]
-    d = dict(stage=stage, release=False, module=m.name, where={p.pn: dict(name=p.name, group=p.group, box=at(p), src=getattr(p, "src", "") or "", bought=p.process == "bought") for p in m.parts}, mass_lb=mr["mass_lb"], moved_parts=moved, not_agreed=bad, rebuilt=[f"{f}: {w}" for f, w, _ in bc.MISSES], reused=bc.STATS["hits"],
+    d = dict(stage=stage, release=False, module=m.name, where={p.pn: dict(name=p.name, group=p.group, box=at(p), src=getattr(p, "src", "") or "", bought=p.process == "bought") for p in m.parts}, mass_lb=mr["mass_lb"], moved_parts=moved, unrecorded=unrecorded(m), source=source(), not_agreed=bad, rebuilt=[f"{f}: {w}" for f, w, _ in bc.MISSES], reused=bc.STATS["hits"],
              removed_in3=r and r["removed"], added_in3=r and r["added"], clearance=chk, quality=qual, review=getattr(m, "review", {}) if stage == "check" else {},
              since={k: v if isinstance(v, str) else dict(taken=v["removed"], added=v["added"]) for k, v in (last or {}).items()}, features=index(m, spec), drives={k: drives(m, k) or drives(m, k.rpartition(".")[0]) for k in getattr(spec, "EDIT", None) or {}}, seconds=dict(compare_and_check=round(t1 - t0, 1), pictures=round(time.time() - t1, 1)))
     json.dump(d, open(os.path.join(root, "edit.json"), "w"), indent=1, default=str)
@@ -780,16 +804,20 @@ def _rests(patch, ix):
 
 def try_patch(section, patch, check=False, spec_name="spec.py", every=False, own=False):
     """Draw the patched design in a copy and compare it. -> (its results, their folder, the patch with what it rests on)"""
+    from .release import sha
     here = os.path.dirname(os.path.abspath(section)); d, root = staged(section, "check" if check else "preview", patch, spec_name, own)
-    one_part(sorted({p for s in patch["set"] for p in d["drives"].get(s["at"]) or d["moved_parts"] or []}), patch, every)
+    alone = only_change(os.path.join(here, "out", d["module"]), d["source"], spec_name, sha(os.path.join(here, spec_name)))
+    one_part(reach([d["drives"].get(s["at"]) for s in patch["set"]], d["moved_parts"], d["unrecorded"], alone), patch, every)
     patch = {**patch, "rests_on": _rests(patch, d["features"])}
     json.dump(patch, open(os.path.join(here, ".try", "patch.json"), "w"), indent=1)
     return d, root, patch
 
 
-def one_part(reach, patch, every):
-    if len(reach) > 1 and not every:
-        raise EditError(f"{', '.join(s['at'] for s in patch['set'])} shapes {', '.join(reach)}: say --all if every one is meant, or give the one a number of its own")
+def one_part(parts, patch, every):
+    driven, others = parts
+    if len(driven) + len(others) > 1 and not every:
+        what = (f"shapes {', '.join(driven)}" + (f", and {', '.join(others)} moved as well" if others else "")) if driven else f"moves {', '.join(others)}"
+        raise EditError(f"{', '.join(s['at'] for s in patch['set'])} {what}: say --all if every one is meant, or give the one a number of its own")
 
 
 def release_patch(section, patch, spec_name="spec.py", every=False, own=False):
@@ -797,7 +825,7 @@ def release_patch(section, patch, spec_name="spec.py", every=False, own=False):
     import aigineer.edit as E
     here = os.path.dirname(os.path.abspath(section)); sp = os.path.join(here, spec_name); was = open(sp, "rb").read(); os.makedirs(os.path.join(here, ".try"), exist_ok=True)
     open(os.path.join(here, ".try", "spec.before"), "wb").write(was)
-    write(patch, sp, _load(sp), own); mine = open(sp, "rb").read(); E.PATCHING = dict(patch=patch, every=every, done=False); os.environ.pop("AIGINEER_STAGE", None)
+    write(patch, sp, _load(sp), own); mine = open(sp, "rb").read(); E.PATCHING = dict(patch=patch, every=every, done=False, spec=spec_name, before=hashlib.sha256(was).hexdigest()); os.environ.pop("AIGINEER_STAGE", None)
     try:
         run_section(os.path.abspath(section))
         if not E.PATCHING["done"]:
@@ -818,7 +846,8 @@ def before_publish(m, released):
     """Module.export asks this once everything is drawn: does the number that was changed shape only what was meant?"""
     if PATCHING:
         p = PATCHING["patch"]; ix = index(m, the_spec()) if FEATURES else {}
-        one_part(sorted({x for s in p["set"] for x in drives(m, s["at"]) or drives(m, s["at"].rpartition(".")[0])} or set(moved_parts(m, released) or [])), p, PATCHING["every"])
+        got = [drives(m, s["at"]) or drives(m, s["at"].rpartition(".")[0]) for s in p["set"]]; alone = only_change(os.path.join(released, m.name), source(), PATCHING["spec"], PATCHING["before"])
+        one_part(reach(got, moved_parts(m, released), unrecorded(m), alone), p, PATCHING["every"])
         for s in p["set"]:
             also = [k for k, f in ix.items() if s["at"] in f["reads"]]
             print(f"{s['at']}: {s['was']} -> {s['to']} {s['unit']}" + (f", read by {', '.join(also)}" if also else ""))
