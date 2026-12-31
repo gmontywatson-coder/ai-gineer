@@ -78,11 +78,8 @@ def rounded_outline(pts, r, tag="", min_r=0.0):
         else:
             p0 = (p[0] - a[0] * setback[i], p[1] - a[1] * setback[i])
             p1 = (p[0] + b[0] * setback[i], p[1] + b[1] * setback[i])
-            bis = _unit((b[0] - a[0], b[1] - a[1]))           # toward the arc's centre side
+            bis = _unit((b[0] - a[0], b[1] - a[1]))           # toward the arc's centre, for a left or a right turn
             d = rr[i] / math.cos(half[i])                     # corner to centre
-            cross = a[0] * b[1] - a[1] * b[0]
-            if cross < 0:                                     # a right turn (concave on a CCW outline)
-                bis = (-bis[0], -bis[1])
             c = (p[0] + bis[0] * d, p[1] + bis[1] * d)
             m = _unit((p[0] - c[0], p[1] - c[1]))
             mid = (c[0] + m[0] * rr[i], c[1] + m[1] * rr[i])
