@@ -65,12 +65,13 @@ find out which before you act on either.
   shock load sets it. Say which.
 
 ## How the clearance check spends its time
-- A full check (`m.check()`, the package check, every export) measures the kernel's distance between whole solids for every pair
-  that could matter. The only thing it leaves out is a pair, or a step of a service path, whose boxes are too far apart, counting both
-  parts' tolerances. Those boxes are made from facts that can't miss (`bounds.py`), not from the kernel's tight box, which is a search.
+- A full check (`m.check()`, the package check, every export) measures the kernel's distance on the real solids for every pair that
+  could matter. The only things it leaves out are a pair, a step of a service path, or two faces (`within.py`), that are sure to be too far apart to
+  matter, counting both parts' tolerances. "Sure" rests on facts that can't miss (`bounds.py`), not on the kernel's tight box, which is a search.
 - `check_changed()` is for iterating. It finds the faces that could be within reach with a mesh (`nearby.py`) and measures just
   those, and it reuses each result whose inputs are unchanged. How far a mesh strays from the true surface is sampled, not
-  proven, so what it says is advice and it says so. `AIGINEER_FULL_DISTANCE=1` makes it measure whole solids and reuse nothing.
+  proven, so what it says is advice and it says so. `AIGINEER_FULL_DISTANCE=1` makes it measure whole solids and reuse nothing, and has a full check
+  measure every face against every other: slow, and there to audit the rest.
 - The work runs side by side in separate processes and nothing partial is ever called clean (`references/running.md`).
 
 ## Gear meshes from the layout (`gearcheck.mesh`, `m.mesh(c)`)

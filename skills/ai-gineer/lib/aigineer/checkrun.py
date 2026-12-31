@@ -40,7 +40,7 @@ def own(s):
 
 def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=None):
     """Clearance of one pair, nominal and worst case. -> (how, problem or None)
-    how: "measured" (the kernel's distance between the two whole solids), or with screen=True, in a working check only, "near"
+    how: "measured" (the kernel's distance between the two solids, or proof that it is over the limit: within.py), or with screen=True, in a working check only, "near"
     (the faces a mesh search found within reach, or none found) or "rough" (a mesh bound cleared it)."""
     t = {} if t is None else t
     # clear means clear at the worst case too, so nothing may be waved through on less than need plus both tolerances
@@ -52,8 +52,10 @@ def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=N
             return how, None
     if d is None:
         t0 = time.perf_counter()
-        d, how = a.distance_to(b), "measured"
+        (d, _), how = _distance(a, b, max(gate, touch) + 1e-6), "measured"
         t["exact distance"] = t.get("exact distance", 0) + time.perf_counter() - t0
+        if d is None:                                  # sure to be over every limit below
+            return how, None
     if d < touch:
         t0 = time.perf_counter()
         ov = own(a) & own(b)
@@ -66,6 +68,20 @@ def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=N
         if d < need or wc < need:
             return how, dict(kind="clearance", need=need, nominal=round(d, 4), worst=round(wc, 4))
     return how, None
+
+
+def _distance(a, b, limit, off=(0.0, 0.0, 0.0)):
+    """(distance, distance) of two solids, a shifted by off, or (None, what they are sure to be apart) when that is the limit or more."""
+    from build123d import Pos
+    from . import nearby, within
+    if nearby.enabled():
+        try:
+            return within.under(a, b, limit, off)
+        except within.Unfinished:
+            pass
+    # body by body: asked about a part of several bodies, the kernel doesn't notice something buried inside one of them
+    d = min(x.distance_to(y) for x in (Pos(*off) * a if any(off) else a).solids() for y in b.solids())
+    return d, d
 
 
 def allowed_unit(a, b):
@@ -94,9 +110,10 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
     """Where a set of bodies moving along path (legs in in, checked every 'step') first runs into one obstacle:
     (step number, offset) or None. At each step every moving body that touches the obstacle (0.0001 in or closer) gets
     a boolean, and more than 1e-5 cubic inches of overlap is a hit. A body a distance g away can't touch before it has moved
-    g, so the steps up to there need no measuring; g is the gap between boxes that are sure to hold the parts (bounds.py), or the
-    kernel's distance between the whole solids. screen=True (a working check only) measures the near faces a mesh search finds.
-    steps: (first, last) to do only that part of a long sweep; the earliest hit of all the parts is the sweep's hit."""
+    g, so the steps up to there need no measuring; g is the gap between boxes that are sure to hold the parts or their faces (bounds.py), or the
+    kernel's distance between the solids. screen=True (a working check only) measures the near faces a mesh search finds.
+    steps: (first, every) to do only that share of a long sweep, steps first, first + every and so on; the earliest hit of all the shares is
+    the sweep's hit."""
     import math
     from build123d import Pos
     from . import nearby
@@ -108,7 +125,7 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
         L = math.sqrt(sum(c * c for c in leg)); n = max(1, int(math.ceil(L / step)))
         for k in range(1, n + 1):
             no += 1
-            if steps and not steps[0] <= no <= steps[1]:
+            if steps and (no < steps[0] or (no - steps[0]) % steps[1]):
                 continue
             off = tuple(at[i] + leg[i] * k / n for i in range(3)); tk = trav + L * k / n
             for m, s in enumerate(mv):
@@ -130,12 +147,12 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
                     except nearby.Untrusted:
                         ms = None
                 if ms is None:
-                    ms = Pos(*off) * s
-                    d = ms.distance_to(o)
+                    d, sure = _distance(s, o, 1e-4 + 1e-9, off)
                     t["exact distance"] = t.get("exact distance", 0) + time.perf_counter() - t0
-                    if d > 1e-4:
-                        nxt[m] = tk + d - 1e-6
+                    if d is None or d > 1e-4:
+                        nxt[m] = tk + sure - 1e-6
                         continue
+                    ms = Pos(*off) * s
                 t0 = time.perf_counter()
                 ov = own(ms) & own(o)
                 v = sum(x.volume for x in ov.solids()) if ov else 0.0
@@ -191,13 +208,12 @@ def _count_steps(path, step=0.05):
 
 
 def _split(u, seconds):
-    """A long sweep as several shorter ones over consecutive steps, so one slow service step can't hold up the rest."""
+    """A long sweep shared out among several units, each taking every k-th step, so one slow service step can't hold up the rest. The slow steps lie
+    together, where the parts still sit in each other: shares of consecutive steps would leave them all to one worker."""
     if u["kind"] != "sweep" or seconds < SPLIT_SECONDS:
         return [u]
-    n = _count_steps(u["path"])
-    k = min(n, int(seconds / SPLIT_SECONDS) + 1)
-    cut = [round(i * n / k) for i in range(k + 1)]
-    return [dict(u, steps=(a + 1, b), label=f"{u['label']} steps {a + 1} to {b}") for a, b in zip(cut, cut[1:]) if b > a]
+    k = min(_count_steps(u["path"]), int(seconds / SPLIT_SECONDS) + 1)
+    return [dict(u, steps=(i + 1, k), label=f"{u['label']} share {i + 1} of {k}") for i in range(k)]
 
 
 def _join(rs):

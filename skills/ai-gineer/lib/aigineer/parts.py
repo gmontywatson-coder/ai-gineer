@@ -495,7 +495,7 @@ class Module:
         at nominal AND worst case (gap minus both parts' surface tolerances). Pairs in the same group may
         touch but must not overlap, unless one lists the other in allow. Gear teeth, once drawn, must not overlap whatever allow
         says (_allowed). Returns a list of problems.
-        mode: "full" (what you get unless check_changed is asking) measures whole solids, and is the only one a release rests
+        mode: "full" (what you get unless check_changed is asking) measures with the kernel or proves it needn't, and is the only one a release rests
         on; "screen" is the working check's quick look."""
         P = self.parts
         units = self._pair_units(rule, touch, mode)
@@ -780,7 +780,7 @@ class Module:
         every neighbour it can reach, and nothing unchanged is measured twice. A change to the library, to a rule table or
         limit in memory, or to the way of measuring makes the saved results that rest on it unusable. Returns (problems, quality, stats).
         This is a working check, and what it says is advice: it looks for near faces with a mesh (nearby.py), while export() always
-        measures whole solids, from scratch, whatever this said. AIGINEER_FULL_DISTANCE=1 makes this an audit: whole solids,
+        measures the solids themselves, from scratch, whatever this said. AIGINEER_FULL_DISTANCE=1 makes this an audit: whole solids,
         nothing reused. Parts with fine detail pending are checked as their
         plain shapes unless detail=True; the report says which, and the export draws and checks them all."""
         import time as _t

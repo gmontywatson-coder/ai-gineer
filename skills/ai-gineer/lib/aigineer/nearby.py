@@ -5,7 +5,7 @@ against its tread. Most of that proves that faces inches apart are inches apart.
 finds, in milliseconds, the faces that could be within reach, and the kernel measures those faces exactly.
 
 This is advice, not proof, so only Module.check_changed uses it. A full check (Module.check, the package check, every export)
-measures whole solids. What the screen rests on:
+leaves out only what is sure to be too far apart (within.py). What the screen rests on:
 - a mesh must have triangles on each face and match the exact area, and the true surface and edges are SAMPLED once between
   mesh points to see how far the mesh strays. That stray, doubled, widens the search on both sides. A sample is not a bound: a
   surface could stray further between the samples than at them. No case of that has been found, and none has been ruled out;
