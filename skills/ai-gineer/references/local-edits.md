@@ -6,8 +6,8 @@ part is the starting point. What they didn't mention is right as it is until som
 ## A number changes (a depth, a hole, a wall)
     python3 -m aigineer.edit release sec_x.py --set "RELIEF.left.depth-=2mm"      or =2mm, or +=2mm
 It changes that number in `spec.py`, makes the full release and prints **Since the last release**: what was taken and added, how much and where, any new flag, and any
-safety factor that was worked out on the old shape. If the release can't be made, the number goes back. If that is what was asked and nothing else, it is done: write no
-comparison of your own, and no `CHANGE`. If the number is shared and only one place was meant, give that place its own number first. Then look at `change.png` and say what the change does to
+safety factor that was worked out on the old shape. If the release can't be made, the number goes back. If that is what was asked and nothing else, and every changed part was compared, it is
+done: write no comparison of your own, and no `CHANGE`. A part marked NOT COMPARED or INCOMPLETE isn't shown to be the same anywhere else (below, "How far the comparison got"). If the number is shared and only one place was meant, give that place its own number first. Then look at `change.png` and say what the change does to
 whatever it can reach: the wall, the load, the print.
 
 A material, a process or a print direction isn't a number. It changes what every strength, fit and process result rests on, with the shape the same. Change it in the
@@ -46,7 +46,10 @@ The first three are for trying a value before it is kept. New geometry has no pa
 release stays. Zones of one kind add up, and they are held to 0.0001 in: draw them to what was agreed, never bigger to get a pass. INCOMPLETE means it couldn't be compared, which isn't a pass.
 - A preview is a picture. Its numbers are geometry, not proof, and it is never handed over as a part.
 - A flag marked "the accepted part has this too" is about looks: report it and leave it. A wall, load or process flag is never one of these, whatever the accepted part had.
-- The look at the last release skips parts over 500 faces and more than 8 changed parts, and says so. `python3 -m aigineer.edit compare old.step new.step` does one of those.
+- **How far the comparison got.** The look at the last release is for reading: it stops nothing. It skips a part over 500 faces, changed parts after the first 8, a part whose released file is
+  missing or was altered, and undrawn teeth or threads in a preview. Those say NOT COMPARED. INCOMPLETE is one that was tried and didn't finish. For either, the rest of that part isn't shown to
+  be as it was: say so, and don't call the edit clean. The release keeps the old file of a skipped part in `out/<module>.before/`, and `python3 -m aigineer.edit compare old.step new.step`
+  compares the two, in minutes for a big one. A `CHANGE` has no size limit: the part it names is always compared, and INCOMPLETE there stops the release.
 - Solid volume is not resin. What a print uses also has supports and what stays in the pockets; only the slicer or a scale knows.
 - Printed in resin: a pocket that a layer closes over, or that sits open side down on the plate, holds resin and pulls like a suction cup. The comparison names
   new ones. It can't see vents, supports or the slicer's first layers, so open the file there before calling it printable.

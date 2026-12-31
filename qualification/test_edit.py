@@ -293,9 +293,9 @@ class WholePath(unittest.TestCase):
 
 class Handoff(unittest.TestCase):
     def test_only_this_sections_numbers(self):
-        spec = '"""doc"""\nimport math\nLOADS = dict(a=1)\n# about the pump\nPUMP = dict(x=1)   # secret\nBASE = 2.0\nD = BASE * 2\nCHALLENGES = {"x": 1}\nSPEC_REV = "A"\n'
+        spec = '"""doc"""\nimport math\nLOADS = dict(a=1)\n# about the pump\nPUMP = dict(x=1)   # inlet side\nBASE = 2.0\nD = BASE * 2\nCHALLENGES = {"x": 1}\nSPEC_REV = "A"\n'
         t, left = handoff.slice_spec(spec, ["import spec as S\nq = S.D\nz = S.CHALLENGES"])
-        self.assertEqual(sorted(left), ["CHALLENGES", "PUMP"]); self.assertNotIn("secret", t); self.assertNotIn("about the pump", t); ns = {}; exec(t, ns); self.assertEqual((ns["D"], ns["CHALLENGES"]), (4.0, {}))
+        self.assertEqual(sorted(left), ["CHALLENGES", "PUMP"]); self.assertNotIn("inlet side", t); self.assertNotIn("about the pump", t); ns = {}; exec(t, ns); self.assertEqual((ns["D"], ns["CHALLENGES"]), (4.0, {}))
 
     def test_a_missing_vendor_file_is_said(self):
         with tempfile.TemporaryDirectory() as t:
@@ -458,6 +458,25 @@ class NotAllCompared(unittest.TestCase):
             m.change(dict(part="Y-01", asked="x", by="y", base=dict(file="a.step", sha256=""), opens={}), t); m.change_asked["base"] = BLOCK()
             with patch.object(edit.since, "__defaults__", (0, 0, None)):                              # no size limit reaches the contract
                 self.assertTrue(m.change_result()["problems"])
+
+    def test_what_was_not_compared_is_never_called_the_same(self):
+        with tempfile.TemporaryDirectory() as t:
+            m = lambda s: (lambda x: (x.add(A.Part("Y-01", "Pad", "AL", "cnc_mill", s, role="structure")), x)[1])(A.Module("s")); m(BLOCK()).export(t, previews=False); f = os.path.join(t, "s"); new = BLOCK() - box(1, 2, 1, 3, 0.5, 2)
+            said = lambda **k: edit.since_text(edit.since(m(new), f, **k)); self.assertIn("the rest is the same solid", said()); self.assertNotIn("NOT ALL COMPARED", said())
+            whole = edit.compare
+            def poor(why, none=False):
+                def go(*a, **k):
+                    r = whole(*a, **k); return dict(r, problems=r["problems"] + [why], **(dict(removed=None, added=None, cut=[], add=[]) if none else {}))
+                return go
+            for name, how in (("too big", dict(faces=1)), ("too many", dict(most=0))):
+                x = said(**how); self.assertIn("CHANGED, NOT COMPARED", x, name)
+                self.assertIn("NOT ALL COMPARED", x); self.assertIn("Nothing here shows that the rest", x); self.assertNotIn("same solid", x)
+            for why, none in (("the two solids can't be compared: what was taken and what was added don't make up the difference", False), ("INCOMPLETE: which of the old skin is gone couldn't be worked out", False), ("the two solids can't be compared (RuntimeError)", True)):
+                with patch.object(edit, "compare", side_effect=poor(why, none)):
+                    x = said(); self.assertIn("INCOMPLETE", x); self.assertIn("NOT ALL COMPARED", x); self.assertNotIn("same solid", x)
+            step = os.path.join(f, "parts", "Y-01_Pad_AL.step"); os.rename(step, step + ".gone"); x = said(); self.assertIn("NOT COMPARED: the released STEP isn't there", x); self.assertIn("NOT ALL COMPARED", x)
+            with patch.object(edit, "compare", side_effect=lambda a, b, *k: dict(whole(a, a), problems=["the two solids can't be compared: x"])):      # nothing found is not nothing there
+                os.rename(step + ".gone", step); x = said(); self.assertIn("INCOMPLETE", x); self.assertNotIn("no part differs", x)
 
     def test_two_files(self):
         with tempfile.TemporaryDirectory() as t:

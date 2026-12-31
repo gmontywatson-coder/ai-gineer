@@ -24,7 +24,7 @@ On the command line, from the folder you always run in:
     python3 -m aigineer.edit compare old.step new.step                            what was taken and added between two files
 
 PREVIEW: drawn and compared, nothing checked. CHECKED: the working check as well (check_changed). Only m.export() makes a release."""
-import argparse, ast, hashlib, io, json, math, os, re, shutil, subprocess, sys, time, tokenize
+import argparse, ast, json, math, os, re, shutil, sys, time
 
 FEATURES = {}            # feature name -> dict(fid, does, datum, check, file, line, fn), in the order they are defined
 STAGES = ("preview", "check", "map")
@@ -561,7 +561,7 @@ def since(m, final, most=8, faces=500, keep=None):
             continue
         f = os.path.join(final, w["file"]); n += 1; k = len(p.shape.faces())
         if not os.path.isfile(f) or sha(f) != man["files"].get(w["file"], {}).get("sha256"):
-            out[p.pn] = "changed, and the released STEP isn't there as released to compare it with"
+            out[p.pn] = "CHANGED, NOT COMPARED: the released STEP isn't there as it was released"
         elif n > most or k > faces:
             how = "a release keeps the old file, to compare by hand"
             if keep:
@@ -569,7 +569,7 @@ def since(m, final, most=8, faces=500, keep=None):
             out[p.pn] = f"CHANGED, NOT COMPARED ({f'it has {k} faces' if k > faces else f'{most} others were'}): {how}"
         else:
             r = compare(accepted(f), p.shape)
-            if r["removed"] is None or r["cut"] or r["add"]:
+            if r["cut"] or r["add"] or _unfinished(r):
                 out[p.pn] = r
     return {**out, **{k: "gone since the last release" for k in was}, **{k + " EVIDENCE": v for k, v in facts.items()}}
 
@@ -597,17 +597,28 @@ def flags_text(f):
     return "; ".join(([f"{len(new)} NEW: " + " | ".join(x[:300] for x in new[:6])] if new else ["none new"]) + ([f"{len(same)} as in the last release"] if same else []) + ([f"{len(gone)} gone"] if gone else []))
 
 
+def _unfinished(r):
+    """why this comparison doesn't show what stayed as it was, or None"""
+    if isinstance(r, str):
+        return r if "NOT COMPARED" in r else None
+    return next((x for x in r["problems"] if x.startswith("INCOMPLETE") or "can't be compared" in x or "not one valid solid" in x), None)
+
+
 def since_text(d):
     if d is None:
         return "there is none here to compare with"
-    L, no = [], [k for k, r in d.items() if isinstance(r, str) and "NOT COMPARED" in r or not isinstance(r, str) and r["removed"] is None]
+    L, no = [], [k for k, r in d.items() if _unfinished(r)]
     for pn, r in d.items():
-        if isinstance(r, str) or r["removed"] is None:
-            L.append(f"{pn}: {r if isinstance(r, str) else r['problems'][0]}"); continue
-        L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added, all of it listed here; the rest is the same solid")
+        if isinstance(r, str):
+            L.append(f"{pn}: {r}"); continue
+        if pn in no:
+            L.append(f"{pn}: " + (_unfinished(r) if _unfinished(r).startswith("INCOMPLETE") else "INCOMPLETE: " + _unfinished(r)))
+            if r["removed"] is None:
+                continue
+        L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added" + (", as far as it could be told" if pn in no else "; the rest is the same solid, to 0.0001 in"))
         for w, bits in (("taken", r["cut"]), ("added", r["add"])):
             L += [f"  {w} {q.volume:.3g} at {_at(q)}" for q in bits[:8]] + ([f"  and {len(bits) - 8} more {w}"] if len(bits) > 8 else [])
-    return "\n".join(L + ([f"NOT ALL COMPARED: {len(no)} changed part(s) weren't ({', '.join(no)})"] if no else [])) or "no part differs from it"
+    return "\n".join(L + ([f"NOT ALL COMPARED: {len(no)} changed part(s) weren't, or not to the end ({', '.join(no)}). Nothing here shows that the rest of them stayed as it was"] if no else [])) or "no part differs from it"
 
 
 # ---------------- a build that stops short of a release ----------------
@@ -821,7 +832,7 @@ def main(a=None):
     try:
         if o.do == "compare":                          # two STEP files in one frame: a part too big for the automatic look, or one somebody changed elsewhere
             r = compare(accepted(o.section), accepted(o.patch or "")); r["problems"] = [x for x in r["problems"] if "agreed" not in x]; print(change_text(r, os.path.basename(o.patch)))
-            print("\n".join(_few([f"  {w} {q.volume:.3g} at {_at(q)}" for w, b in (("taken", r["cut"]), ("added", r["add"])) for q in b], 20)) or "  the same solid"); return 1 if r["problems"] else 0
+            print("\n".join(_few([f"  {w} {q.volume:.3g} at {_at(q)}" for w, b in (("taken", r["cut"]), ("added", r["add"])) for q in b], 20)) or ("  no difference was found, but the comparison didn't finish" if r["problems"] else "  the same solid, to 0.0001 in")); return 1 if r["problems"] else 0
         if o.do == "map":
             print(map_now(o.section, o.spec)); return 0
         p = json.load(open(o.patch)) if o.patch else make_patch(dict(re.split(r"(?<=[^=])=", s, maxsplit=1) for s in o.set), _load(sp), o.by)
