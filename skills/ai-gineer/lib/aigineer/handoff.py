@@ -5,8 +5,9 @@
 
 What goes in is a list, not a folder copied: the section and the project modules it imports, the SPEC (where the folder holds other sections, only what
 this one uses, and the loads, interfaces and locks), the accepted STEP files the source names, the released STEP files, a feature map, one example patch, a guide and a manifest with every file's SHA-256. What stays out is
-said in the manifest: the other sections' SPEC entries, the review tables (who questioned what), caches, and vendor files, which are often not ours to pass
-on. Comments go in as written, so read the package before it is sent. It is then built once from its own folder with an empty cache, and the manifest
+said in the manifest: the other sections' SPEC entries, the review tables (who questioned what), caches, and vendor geometry, which is often not ours to
+pass on: the maker's files, and any released STEP that has a maker's body in it. Comments go in as written, so <folder>.review.md, beside the package and not
+in it, lists every file, comment, note and name for somebody to read before it is sent. It is then built once from its own folder with an empty cache, and the manifest
 says whether that gave the same shapes."""
 import argparse, ast, json, os, platform, shutil, subprocess, sys, tempfile, zipfile
 
@@ -158,10 +159,10 @@ def pack(section, to, with_vendor=False, keep_review=False, spec_name="spec.py",
     needs = []
     for w in _named_steps(text.values(), here):
         a = os.path.join(here, w)
-        if w.split("/")[0] == "vendor" and not with_vendor:
-            needs.append(dict(file=w, sha256=sha(a), why="a bought part's model: get it from its maker, or ask the sender")); continue
+        if w.split("/")[0] != "accepted" and not with_vendor:          # only what was accepted here is known to be ours
+            needs.append(dict(file=w, sha256=sha(a), why="a bought part's model, or a file nobody put in accepted/: get it from its maker, or ask the sender")); continue
         os.makedirs(os.path.dirname(os.path.join(to, w)), exist_ok=True); shutil.copy2(a, os.path.join(to, w))
-    rel, old = os.path.join(here, "out"), None
+    rel, old, kept_out = os.path.join(here, "out"), None, []
     with tempfile.TemporaryDirectory() as t:                          # built in a copy with nothing cached, and with the sender's vendor files if it needs them
         w = os.path.join(t, "w"); shutil.copytree(to, w)
         for n in needs:
@@ -178,8 +179,10 @@ def pack(section, to, with_vendor=False, keep_review=False, spec_name="spec.py",
     for name in {m for m in os.listdir(rel)} if os.path.isdir(rel) else ():
         mf = os.path.join(rel, name, "manifest.json")
         if d and name == d["module"] and os.path.isfile(mf):
-            old = json.load(open(mf))
+            old = json.load(open(mf)); theirs = {p for p, i in d["where"].items() if i["src"].startswith("vendor STEP")} if not with_vendor else set()
             for r, i in old.get("files", {}).items():
+                if theirs and r.lower().endswith(STEPS) and ("/" not in r or any(k.split(" ")[0] in theirs and v["file"] == r for k, v in old["parts"].items())):
+                    kept_out.append(r); continue
                 if r.lower().endswith(STEPS) and os.path.isfile(os.path.join(rel, name, r)):
                     if sha(os.path.join(rel, name, r)) != i["sha256"]:
                         raise EditError(f"{r} is not the file that was released: somebody changed it. Settle that before sending it on")
@@ -193,9 +196,10 @@ def pack(section, to, with_vendor=False, keep_review=False, spec_name="spec.py",
     open(os.path.join(to, "EDITING.md"), "w").write(GUIDE.format(name=d["module"] if d else sec, doc=doc, section=sec, py=".".join(v["python"].split(".")[:2]), b3d=v.get("build123d", "?"), ver=v.get("ai-gineer", ""), needs=need, try_=try_,
                                                                  review="   The sender's review tables (what was questioned, by whom) are not in here, so the full check will ask for a challenge list. Ask for theirs, or write your own.\n" if "CHALLENGES" in left else ""))
     man = dict(module=d and d["module"], revision=getattr(spec, "SPEC_REV", ""), section=sec, units="in, deg; one frame for the module", builds_from_here=built, complete=not needs and built.startswith(("yes", "it builds")),
-               needs=needs, versions=v, left_out=dict(spec_entries=left, why="another section's, or a review table"), where=d and d["where"],
+               needs=needs, versions=v, left_out=dict(spec_entries=left, released_files=kept_out, why="another section's numbers, a review table, or a file with a maker's body in it"), where=d and d["where"],
                files={os.path.relpath(os.path.join(r, f), to): sha(os.path.join(r, f)) for r, _, fs in os.walk(to) for f in sorted(fs)})
     json.dump(man, open(os.path.join(to, "package.json"), "w"), indent=1)
+    open(to + ".review.md", "w").write(review(to, man))
     if zipped:
         with zipfile.ZipFile(to + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
             for f in [*man["files"], "package.json"]:
@@ -203,9 +207,26 @@ def pack(section, to, with_vendor=False, keep_review=False, spec_name="spec.py",
     return man
 
 
+def review(folder, man):
+    """what somebody has to read before this goes to anyone: every file, and everything in it that is words and not code"""
+    import io, re, tokenize
+    L = [f"# Read this before {os.path.basename(folder)} goes to anyone", "", "It isn't in the package. Look for names, prices, plans, other projects and anything that isn't yours to share.", "", "## Files", ""]
+    L += [f"- {f} ({os.path.getsize(os.path.join(folder, f))} bytes)" for f in man["files"]]
+    for f in [x for x in man["files"] if x.endswith(".py")]:
+        L += ["", f"## Words in {f}", ""]
+        for t in tokenize.generate_tokens(io.StringIO(open(os.path.join(folder, f), encoding="utf-8").read()).readline):
+            if t.type == tokenize.COMMENT or (t.type == tokenize.STRING and len(re.findall(r"[A-Za-z]{2,}", t.string)) > 1):
+                L += [f"- line {t.start[0]}: " + " ".join(t.string.strip().split())]
+    return "\n".join(L) + "\n"
+
+
 def verify(folder):
-    """what is no longer as packed, in words"""
+    """what is no longer as packed, in words. What building it made (out, .try, caches) isn't counted"""
     man = json.load(open(os.path.join(folder, "package.json"))); out = []
+    made = {"out", ".try", "__pycache__", ".aigineer_cache", "out.outside"}; known = {*man["files"], "package.json", *(n["file"] for n in man["needs"])}
+    for r, ds, fs in os.walk(folder):
+        ds[:] = [d for d in ds if d not in made]
+        out += [f"{x} wasn't in the package" for x in sorted(os.path.relpath(os.path.join(r, f), folder) for f in fs) if x not in known]
     for f, h in man["files"].items():
         p = os.path.join(folder, f)
         out += [f"{f} is missing"] if not os.path.isfile(p) else [f"{f} was changed"] if sha(p) != h else []
@@ -227,7 +248,9 @@ def main(a=None):
     print(f"{o.to}: {len(m['files'])} files. Builds from its own folder: {m['builds_from_here']}. {'Complete' if m['complete'] else 'NOT COMPLETE'}"
           + (f"; still needs {', '.join(n['file'] for n in m['needs'])}" if m["needs"] else ""))
     print("Left out of the SPEC:", ", ".join(m["left_out"]["spec_entries"]) or "nothing")
-    print("Read spec.py and the section before it goes to anyone: comments are as written")
+    if m["left_out"]["released_files"]:
+        print("Left out because a maker's body is in them:", ", ".join(m["left_out"]["released_files"]))
+    print(f"NOT READY TO SEND until somebody has read {o.to.rstrip('/')}.review.md: comments, notes and names go in as written")
     return 0 if not m["builds_from_here"].startswith("NO") else 1
 
 

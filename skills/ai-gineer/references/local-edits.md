@@ -37,9 +37,11 @@ is shared and only one place was meant, give that place its own number first. Th
     python3 sec_x.py                                                       the release, with its full check, once
 
 The first three are for trying a value before it is kept. New geometry has no patch yet: write it, then `AIGINEER_STAGE=preview python3 sec_x.py` (or `check`) draws and compares it the same way.
-`change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. With a `CHANGE`, the gate fails on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved.
+`change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. With a `CHANGE`, the gate fails on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved. The export then stops and the last
+release stays. Zones of one kind add up, and they are held to 0.0001 in: draw them to what was agreed, never bigger to get a pass. INCOMPLETE means it couldn't be compared, which isn't a pass.
 - A preview is a picture. Its numbers are geometry, not proof, and it is never handed over as a part.
-- A flag marked "the accepted part has this too" is reported and left. Fixing it changes something nobody asked for.
+- A flag marked "the accepted part has this too" is about looks: report it and leave it. A wall, load or process flag is never one of these, whatever the accepted part had.
+- The look at the last release skips parts over 500 faces and more than 8 changed parts, and says so. `python3 -m aigineer.edit compare old.step new.step` does one of those.
 - Solid volume is not resin. What a print uses also has supports and what stays in the pockets; only the slicer or a scale knows.
 - Printed in resin: a pocket that a layer closes over, or that sits open side down on the plate, holds resin and pulls like a suction cup. The comparison names
   new ones. It can't see vents, supports or the slicer's first layers, so open the file there before calling it printable.
@@ -50,7 +52,7 @@ The first three are for trying a value before it is kept. New geometry has no pa
 - `python3 -m aigineer.edit map sec_x.py` answers where a feature is controlled, what else reads that number and what to look at again, from the build itself.
 - `python3 -m aigineer.handoff pack sec_x.py --to <folder> --zip` makes a package somebody can edit without this conversation: source, SPEC, accepted and
   released STEP files, map, guide, an example patch, every file's hash. It builds it once from its own folder and says if that didn't give the same part, or what
-  is missing. Read it before it goes out: comments and names go in as written.
+  is missing. Files that hold a maker's geometry stay out. It isn't ready to send until somebody has read `<folder>.review.md`, which lists every file, comment and note in it.
 - With only a STEP file there is no history to edit. Keep it and its hash as the base, and add features on it as above. Don't say you recovered the original steps.
 - A released STEP that somebody changed by hand is kept beside the next release and named. Put their change into the source, or agree that it goes.
 - In Onshape, update the imported file and check the mates and derived parts after it (`references/onshape-collab.md`).

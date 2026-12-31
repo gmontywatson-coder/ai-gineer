@@ -118,6 +118,51 @@ class Openings(unittest.TestCase):
             self.assertTrue(any("doesn't add up" in p for p in edit.compare(self.OLD(), new, self.ALL, opens={"a": self.AP(2)})["problems"]))
 
 
+class Contract(unittest.TestCase):
+    """the comparison is made again when anything it rests on changes, and a release that breaks it never takes the last one's place"""
+    def module(self, t, shape=None, **c):
+        f = os.path.join(t, "a.step")
+        if not os.path.exists(f):
+            export_step(BLOCK(), f, unit=Unit.IN)
+        m = A.Module("s"); m.add(A.Part("Y-01", "Pad", "RES", "sla", shape or BLOCK() - box(0.5, 1.5, -0.1, 1, 0.25, 0.75), role="structure", build=(0, 0, 1)))
+        m.change({"part": "Y-01", "asked": "x", "by": "y", "base": dict(file="a.step", sha256=release.sha(f)), "may_cut": {"p": (0, 4, -0.1, 2, 0, 1)}, "opens": {"m": (0.4, 1.6, -0.1, 0.1, 0.2, 0.8)}, **c}, t); return m
+
+    def test_made_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            m = self.module(t); r = m.change_result(); self.assertEqual(r["problems"], []); self.assertIs(m.change_result(), r)
+            m.change_asked["opens"]["m"] = (0.6, 1.6, -0.1, 0.1, 0.2, 0.8); r = m.change_result(); self.assertEqual(len(r["problems"]), 1)
+            p = m.get("Y-01"); p.build = (0, -1, 0); n = m.change_result(); self.assertIsNot(n, r); self.assertTrue(any(x.startswith("PRINT") for x in n["notes"]))       # now the mouth is on the plate
+            p.process = "sls"; self.assertFalse(any(x.startswith("PRINT") for x in m.change_result()["notes"]))
+            export_step(box(0, 4, 0, 2, 0, 1.1), os.path.join(t, "a.step"), unit=Unit.IN)
+            with self.assertRaisesRegex(edit.EditError, "not the file this change was written for"):
+                m.change_result()
+
+    def test_release_stands(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "out"); self.module(t).export(out, previews=False); was = release.listing(out)
+            for kw in (dict(opens={}), dict(shape=BLOCK() - box(2.5, 3.5, -0.1, 1, 0.25, 0.75))):
+                with self.assertRaisesRegex(release.ReleaseError, "the last release stands"):
+                    self.module(t, **kw).export(out, previews=False)
+            with patch.object(edit, "lost_skin", side_effect=RuntimeError("kernel")), self.assertRaisesRegex(release.ReleaseError, "INCOMPLETE"):
+                self.module(t).export(out, previews=False)
+            self.assertEqual(release.listing(out), was)
+
+    def test_another_part_moved(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "out"); two = lambda s, **c: (lambda m: (m.add(A.Part("Y-02", "Lid", "AL", "cnc_mill", box(10, 11, 0, s, 0, 1), role="structure")), m)[1])(self.module(t, **c))
+            two(1).export(out, previews=False)
+            with self.assertRaisesRegex(release.ReleaseError, "Y-02 changed since the last release too"):
+                two(2).export(out, previews=False)
+            two(2, also=["Y-02"]).export(out, previews=False)
+
+    def test_flags_that_were_there(self):
+        with tempfile.TemporaryDirectory() as t:
+            m = self.module(t); p = m.get("Y-01"); r = m.change_result(); look, wall = "unbroken exterior corners (12, 28 in of edge): x", "thin wall 0.050 in (< 0.06 for sla) near (1, 1, 1)"
+            r["had"], r["looks"] = [look, wall], {edit._head(look)}
+            a, b, c, d, e = edit.already(m, p, [look, look.replace("12", "10"), wall, wall.replace("0.050", "0.020"), "safety factor 0.80 under 1.0: it fails"])
+            self.assertIn(edit.HAD, a); self.assertNotIn(edit.HAD, b); self.assertIn("[the accepted part", b); self.assertEqual(c, wall); self.assertIn("thin wall 0.050", d); self.assertNotIn(edit.HAD, d); self.assertTrue(e.endswith("fails"))
+
+
 class References(unittest.TestCase):
     def test_exactly_one(self):
         top = lambda f: abs(f.center().Z - 1) < 1e-6
@@ -239,7 +284,7 @@ class WholePath(unittest.TestCase):
         self.assertTrue(m["complete"], m["builds_from_here"]); self.assertEqual(m["builds_from_here"][:3], "yes"); self.assertEqual(handoff.verify(to), [])
         self.assertNotIn("solid cheeks", open(os.path.join(to, "spec.py")).read()); self.assertIn("LOADS", open(os.path.join(to, "spec.py")).read()); self.assertFalse(os.path.exists(os.path.join(to, "rev_b.py")))
         other = os.path.join(self.t, "elsewhere"); os.makedirs(other); shutil.unpack_archive(to + ".zip", other); w = os.path.join(other, "pk"); src = open(os.path.join(w, "spec.py")).read()
-        go = lambda *a: run("-m", "aigineer.edit", *a, cwd=w, AIGINEER_CACHE=os.path.join(w, "c"))
+        go = lambda *a: run("-m", "aigineer.edit", *a, cwd=w, AIGINEER_CACHE=os.path.join(self.t, "c"))
         self.assertEqual(go("try", "sec_saddle.py", "patches/example.json").returncode, 0); self.assertEqual(go("accept", "sec_saddle.py", ".try/patch.json").returncode, 0); self.assertEqual(handoff.verify(w), ["spec.py was changed"])
         self.assertEqual(go("undo", "sec_saddle.py", ".try/patch.json").returncode, 0); self.assertEqual(open(os.path.join(w, "spec.py")).read(), src)
 
@@ -261,7 +306,24 @@ class Handoff(unittest.TestCase):
                 m = handoff.pack(os.path.join(t, "sec_a.py"), os.path.join(t, "pk"))
             finally:
                 os.environ.pop("PYTHONPATH") if old is None else os.environ.__setitem__("PYTHONPATH", old)
-            self.assertFalse(m["complete"]); self.assertEqual(m["needs"][0]["file"], "vendor/motor.step"); self.assertIn("still needed", handoff.verify(os.path.join(t, "pk"))[0]); self.assertIn("vendor/motor.step", open(os.path.join(t, "pk", "EDITING.md")).read())
+            self.assertFalse(m["complete"]); self.assertEqual(m["needs"][0]["file"], "vendor/motor.step"); self.assertFalse([f for f in m["files"] if f.endswith(".step")]); self.assertIn("still needed", handoff.verify(os.path.join(t, "pk"))[0]); self.assertIn("vendor/motor.step", open(os.path.join(t, "pk", "EDITING.md")).read())
+
+
+    def test_makers_geometry_in_a_release_and_words_in_the_source(self):
+        with tempfile.TemporaryDirectory() as t:
+            export_step(Box(25.4, 25.4, 25.4), os.path.join(t, "motor.step"))                  # not even in vendor/
+            open(os.path.join(t, "spec.py"), "w").write("V = 'motor.step'   # quoted by Pat at the shop\nSPEC_REV = 'A'\nOPEN = ['ask Pat about the price']\n")
+            open(os.path.join(t, "sec_a.py"), "w").write("import os\nfrom aigineer import *\nimport spec as S\nH = os.path.dirname(os.path.abspath(__file__))\nm = Module('a')\n"
+                "m.add(Part('C-01', 'Motor', 'FE', 'bought', vendor_step(os.path.join(H, S.V)), src='vendor STEP motor.step'))\nm.add(Part('A-01', 'Plate', 'AL', 'cnc_mill', box(3, 4, 0, 1, 0, 1), role='structure'))\n"
+                "m.export(os.path.join(H, 'out'), previews=False)\n")
+            self.assertEqual(run(os.path.join(t, "sec_a.py"), cwd=t).returncode, 0); old = os.environ.get("PYTHONPATH"); os.environ["PYTHONPATH"] = LIB; to = os.path.join(t, "pk")
+            try:
+                m = handoff.pack(os.path.join(t, "sec_a.py"), to)
+            finally:
+                os.environ.pop("PYTHONPATH") if old is None else os.environ.__setitem__("PYTHONPATH", old)
+            self.assertEqual([f for f in m["files"] if f.endswith(".step")], ["step/parts/A-01_Plate_AL.step"]); self.assertIn("a_full.step", m["left_out"]["released_files"])
+            w = open(to + ".review.md").read(); self.assertIn("quoted by Pat", w); self.assertNotIn("ask Pat", w); self.assertNotIn("review", " ".join(m["files"]))
+            open(os.path.join(to, "extra.txt"), "w").write("x"); self.assertIn("extra.txt wasn't in the package", handoff.verify(to))
 
 
 class Shared(unittest.TestCase):
@@ -290,10 +352,36 @@ class SinceTheLastRelease(unittest.TestCase):
             return o.getvalue()
         far = lambda: box(10, 11, 0, 1, 0, 1)
         with tempfile.TemporaryDirectory() as t:
-            self.assertNotIn("Since", go(t, BLOCK(), far())); self.assertNotIn("Since", go(t, BLOCK(), far()))
+            self.assertIn("there is none here", go(t, BLOCK(), far())); self.assertNotIn("Since", go(t, BLOCK(), far()))
             o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1), far()); self.assertIn("Y-00: 0.5 in^3 taken, 0 added", o); self.assertIn("x 1.000 to 2.000", o); self.assertNotIn("Y-01", o)
             c = open(os.path.join(t, "s", "CHANGE.md")).read(); self.assertIn("0.5 in^3 taken", c); self.assertTrue(os.path.isfile(os.path.join(t, "s", "change.png")))
             o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1)); self.assertIn("Y-01: gone since", o); self.assertNotIn("Y-00", o); self.assertEqual(release.verify(os.path.join(t, "s")), [])
+
+
+class NotAllCompared(unittest.TestCase):
+    """the look at the last release has limits, says what it left out, and never stands in for a contract"""
+    def test_nine_parts(self):
+        with tempfile.TemporaryDirectory() as t:
+            def mod(n, h):
+                m = A.Module("s"); [m.add(A.Part(f"Y-{i:02d}", "Pad", "AL", "cnc_mill", box(3 * i, 3 * i + 1, 0, 1, 0, h), role="structure")) for i in range(n)]; return m
+            self.assertIsNone(edit.since(mod(1, 1), os.path.join(t, "s"))); mod(9, 1).export(t, previews=False); f = os.path.join(t, "s")
+            for n, left in ((8, 0), (9, 1)):
+                d = edit.since(mod(n, 2), f); self.assertEqual(sum(isinstance(v, str) and "NOT COMPARED" in v for v in d.values()), left); self.assertEqual("NOT ALL COMPARED" in edit.since_text(d), bool(left))
+            open(os.path.join(f, "manifest.json"), "w").write("{"); self.assertIn("can't be read", edit.since_text(edit.since(mod(1, 1), f)))
+
+    def test_five_hundred_and_one_faces(self):
+        with tempfile.TemporaryDirectory() as t:
+            m = A.Module("s"); m.add(A.Part("Y-01", "Pad", "AL", "cnc_mill", BLOCK(), role="structure")); m.export(t, previews=False); f = os.path.join(t, "s"); m = A.Module("s")
+            m.add(A.Part("Y-01", "Pad", "AL", "cnc_mill", BLOCK() - box(1, 2, 1, 3, 0.5, 2), role="structure")); n = len(m.parts[0].shape.faces())
+            self.assertNotIsInstance(edit.since(m, f, faces=n)["Y-01"], str); self.assertIn("NOT COMPARED", edit.since(m, f, faces=n - 1)["Y-01"])
+            m.change(dict(part="Y-01", asked="x", by="y", base=dict(file="a.step", sha256=""), opens={}), t); m.change_asked["base"] = BLOCK()
+            with patch.object(edit.since, "__defaults__", (0, 0)):                              # no size limit reaches the contract
+                self.assertTrue(m.change_result()["problems"])
+
+    def test_two_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            a, b = os.path.join(t, "a.step"), os.path.join(t, "b.step"); export_step(BLOCK(), a, unit=Unit.IN); export_step(BLOCK() - box(1, 2, 1, 3, 0.5, 2), b, unit=Unit.IN)
+            o = run("-m", "aigineer.edit", "compare", a, b); self.assertEqual(o.returncode, 0, o.stdout); self.assertIn("0.5000 in^3 taken", o.stdout); self.assertIn("the same solid", run("-m", "aigineer.edit", "compare", a, a).stdout)
 
 
 class OutsideEdit(unittest.TestCase):
