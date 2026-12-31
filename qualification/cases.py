@@ -222,7 +222,7 @@ def bearing_fit(A, w):
     return dict(bore=full(mk(ro - 0.004)), stack=full(s))
 
 
-@case("gears too close, too far apart, and teeth drawn out of phase", close=["MESH"], far=["MESH"], phase=["overlap"])
+@case("gears too close, too far apart, and teeth drawn out of phase", close=["MESH", "overlap"], far=["MESH"], phase=["overlap"])
 def gear_interference(A, w):
     def unallowed(m):
         for a, b in (("Q-21", "Q-22"), ("Q-22", "Q-21")):
