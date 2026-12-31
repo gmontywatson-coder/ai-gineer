@@ -30,7 +30,7 @@ The same record answers "what does this dimension drive": depends_on("Z.plate_lo
 and Module.export writes DEPENDS.md (SPEC entry -> parts). Delete .aigineer_cache/ to force a clean rebuild; the
 export's full check never depends on this cache, only the build time does.
 """
-import copy, functools, hashlib, inspect, json, os, sys, time
+import copy, functools, hashlib, inspect, json, os, sys, time, weakref
 
 from . import fingerprint as _fp
 from . import hardware as _hw
@@ -52,6 +52,7 @@ _last_path = {}       # "file:<name>" -> the path it was read from
 DEPMAP = {}           # cached function id -> {spec path: value hash} from its last build or load
 SHAPE_SRC = {}        # id(shape) -> cached function id, so a Part knows which function made its shape
 SHAPE_DEPS = {}       # id(shape) -> {spec path: value hash} for that one shape, its stages included: one function can draw two parts
+_ALIVE = {}           # id(shape) -> a weak reference that takes the shape's two notes away with it (see _tag)
 VIA = {}              # cached function id -> the cached functions whose shapes it took as arguments (stages)
 
 
@@ -709,7 +710,16 @@ def _tag(res, fid, rec, args, kw):
         deps.update(SHAPE_DEPS.get(id(x), {}))
     for s in (res if isinstance(res, (tuple, list)) else (res,)):
         if isinstance(s, Shape):
-            SHAPE_SRC[id(s)] = fid; SHAPE_DEPS[id(s)] = deps
+            i = id(s)
+            SHAPE_SRC[i] = fid; SHAPE_DEPS[i] = deps
+            _ALIVE[i] = weakref.ref(s, lambda _, i=i: _forget(i))
+
+
+def _forget(i):
+    """A shape is gone. Python gives its id to the next object that fits there, often another shape, which would be taken for a
+    part made by that function from those SPEC entries. This runs before the id can be used again."""
+    for d in (SHAPE_SRC, SHAPE_DEPS, _ALIVE):
+        d.pop(i, None)
 
 
 def _via(fid, args, kw):

@@ -1,14 +1,15 @@
 """Things the gate once missed, failed for no reason or left out. Each has a good part next to a bad one. python3 qualification/test_faults.py
 
 The answers are worked out here or are plain from the shape: which corner a cutter can make, whether two gears' teeth share space."""
-import glob, math, os, sys, tempfile, unittest
+import gc, glob, math, os, sys, tempfile, unittest, weakref
+from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("AIGINEER_LIB", os.path.join(HERE, "..", "skills", "ai-gineer", "lib")))
 os.environ.setdefault("AIGINEER_WORKERS", "1")
 os.environ.setdefault("MPLBACKEND", "Agg")
 from build123d import Axis, Box, Cylinder, Plane, Polyline, Pos, Rot, Vector, extrude, fillet, make_face
 from aigineer import Module, Part, cyl, mesh, mesh_phase, spur_gear, track
-from aigineer import buildcache, dfm, gearcheck, toolfit
+from aigineer import buildcache, dfm, edit, gearcheck, parts, toolfit
 from aigineer.drawing import drawing
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -105,6 +106,27 @@ class PartsAndTheirNumbers(unittest.TestCase):
             text = open(os.path.join(t, "DEPENDS.md")).read()
         for line in ("- W.left: B-01\n", "- W.right: B-02\n", "- T: B-01, B-02\n"):
             self.assertIn(line, text)
+
+    def test_a_new_shape_does_not_inherit_from_one_that_is_gone(self):
+        """Python gives a dead shape's id to a later object. When it does is chance, so here the later shape is said to have it"""
+        was = buildcache.CACHE_DIR
+        with tempfile.TemporaryDirectory() as t:
+            buildcache.CACHE_DIR = os.path.join(t, "c")
+            try:
+                m = Module("d"); one, kept = slab("left"), slab("right"); gone = id(one)
+                for n in (1, 2):                                     # one cached slab, moved to two places: nothing says what these two rest on
+                    m.add(Part(f"B-0{n}", "Slab", "AL", "cnc_mill", Pos(9 * n, 0, 0) * one))
+                self.assertIn(gone, buildcache.SHAPE_SRC); ref = weakref.ref(one); del one; gc.collect(); self.assertIsNone(ref())
+                late = Pos(40, 0, 0) * Box(1, 1, 1)
+                with patch.object(parts, "id", lambda x: gone if x is late else id(x), create=True):
+                    p = m.add(Part("C-01", "Stranger", "AL", "cnc_mill", late))
+                self.assertEqual((p.built_by, p.rests_on), ("", {})); m._write_depends(t); self.assertFalse(os.path.exists(os.path.join(t, "DEPENDS.md")))
+                self.assertEqual(edit.drives(m, "W.left"), [])       # so an edit of W.left goes by what moved, and stops on B-01 and B-02
+                for d in (buildcache.SHAPE_SRC, buildcache.SHAPE_DEPS):
+                    self.assertNotIn(gone, d); self.assertIn(id(kept), d)
+                self.assertEqual(m.add(Part("B-03", "Slab", "AL", "cnc_mill", kept)).rests_on.keys(), {"W.right", "T"})      # one still in use keeps its notes
+            finally:
+                buildcache.CACHE_DIR = was
 
     def test_detail_is_handed_the_plain_shape_only_when_it_asks(self):
         seen = {}
