@@ -374,8 +374,9 @@ class NotAllCompared(unittest.TestCase):
             m = A.Module("s"); m.add(A.Part("Y-01", "Pad", "AL", "cnc_mill", BLOCK(), role="structure")); m.export(t, previews=False); f = os.path.join(t, "s"); m = A.Module("s")
             m.add(A.Part("Y-01", "Pad", "AL", "cnc_mill", BLOCK() - box(1, 2, 1, 3, 0.5, 2), role="structure")); n = len(m.parts[0].shape.faces())
             self.assertNotIsInstance(edit.since(m, f, faces=n)["Y-01"], str); self.assertIn("NOT COMPARED", edit.since(m, f, faces=n - 1)["Y-01"])
+            old = open(os.path.join(f, "parts", "Y-01_Pad_AL.step"), "rb").read(); d = edit.since(m, f, faces=n - 1, keep=f + ".before")["Y-01"]; self.assertIn(f + ".before", d); self.assertEqual(open(os.path.join(f + ".before", "Y-01_Pad_AL.step"), "rb").read(), old)
             m.change(dict(part="Y-01", asked="x", by="y", base=dict(file="a.step", sha256=""), opens={}), t); m.change_asked["base"] = BLOCK()
-            with patch.object(edit.since, "__defaults__", (0, 0)):                              # no size limit reaches the contract
+            with patch.object(edit.since, "__defaults__", (0, 0, None)):                              # no size limit reaches the contract
                 self.assertTrue(m.change_result()["problems"])
 
     def test_two_files(self):

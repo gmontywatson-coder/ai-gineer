@@ -4,4 +4,5 @@ scratch_*/
 examples/*/out/
 .try/
 *.outside/
+*.before/
 .aigineer_cache/

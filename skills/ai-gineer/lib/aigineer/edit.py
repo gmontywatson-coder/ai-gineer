@@ -519,10 +519,12 @@ def picture(r, path, title="", px=520):
     fig.suptitle(title); fig.savefig(path, bbox_inches="tight"); plt.close(fig)
 
 
-def since(m, final, most=8, faces=500):
+def since(m, final, most=8, faces=500, keep=None):
     """Every part that isn't the solid in the last release, compared with it: what was taken and added, and where. Costs nothing when nothing moved.
     It is for reading. It permits nothing and refuses nothing: that is CHANGE, which has no limit on size.
+    keep: a folder for the old STEP of a part that is left out for its size, because the release is about to take its place.
     -> {part number: comparison, or why there is none}, or None when there is no earlier release"""
+    import shutil
     from .parts import _geom_hash, _lib_version
     from .release import sha
     if not os.path.isfile(os.path.join(final, "manifest.json")):
@@ -544,7 +546,10 @@ def since(m, final, most=8, faces=500):
         if not os.path.isfile(f) or sha(f) != man["files"].get(w["file"], {}).get("sha256"):
             out[p.pn] = "changed, and the released STEP isn't there as released to compare it with"
         elif n > most or k > faces:
-            out[p.pn] = f"CHANGED, NOT COMPARED ({f'it has {k} faces' if k > faces else f'{most} others were'}): python3 -m aigineer.edit compare {f} <its new STEP file>"
+            how = "a release keeps the old file, to compare by hand"
+            if keep:
+                os.makedirs(keep, exist_ok=True); old = shutil.copy2(f, os.path.join(keep, os.path.basename(f))); how = f"python3 -m aigineer.edit compare {old} {f}, which can take minutes"
+            out[p.pn] = f"CHANGED, NOT COMPARED ({f'it has {k} faces' if k > faces else f'{most} others were'}): {how}"
         else:
             r = compare(accepted(f), p.shape)
             if r["removed"] is None or r["cut"] or r["add"]:

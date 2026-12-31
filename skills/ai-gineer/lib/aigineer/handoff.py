@@ -223,7 +223,7 @@ def review(folder, man):
 def verify(folder):
     """what is no longer as packed, in words. What building it made (out, .try, caches) isn't counted"""
     man = json.load(open(os.path.join(folder, "package.json"))); out = []
-    made = {"out", ".try", "__pycache__", ".aigineer_cache", "out.outside"}; known = {*man["files"], "package.json", *(n["file"] for n in man["needs"])}
+    made = {"out", ".try", "__pycache__", ".aigineer_cache", "out.outside", "out.before"}; known = {*man["files"], "package.json", *(n["file"] for n in man["needs"])}
     for r, ds, fs in os.walk(folder):
         ds[:] = [d for d in ds if d not in made]
         out += [f"{x} wasn't in the package" for x in sorted(os.path.relpath(os.path.join(r, f), folder) for f in fs) if x not in known]

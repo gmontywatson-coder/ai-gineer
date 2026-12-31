@@ -985,7 +985,7 @@ class Module:
             self.review["OUTSIDE EDITS"] = list(self.outside)
         from . import edit
         with perf.timed("compare with the last release"):
-            self.since = edit.since(self, final)
+            self.since = edit.since(self, final, keep=final + ".before")
         c, d = (self.change_asked, self.change_result()) if getattr(self, "change_asked", None) else (None, None); L, show = [], None
         if self.since:
             L = ["# Since the last release", "", "```", edit.since_text(self.since), "```", ""]
