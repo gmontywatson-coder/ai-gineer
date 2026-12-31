@@ -1,11 +1,46 @@
-# AI-Gineer: mechanical design and CAD with Claude
+# AI-Gineer: real, manufacturable parts and assemblies from a plain description
 
-AI-Gineer has Claude design mechanical parts and mechanisms the way a design review would: question the spec, delete what
-isn't needed, model what is left, then check it before anyone cuts metal. You get STEP files that open in Onshape or any
-CAD program, preview pictures, a bill of materials and a report of what passed and what needs a look.
+Tell Claude what you need and get CAD you can send to a shop: gears, gearboxes, housings, brackets, fixtures and sheet
+metal, as STEP files for Onshape or any CAD program. AI-Gineer follows the engineering process, not just the checks. It
+challenges your constraints, cuts what isn't needed and looks for a better design than the one you asked for, then models
+the parts and checks them for CNC machining, 3D printing, sheet metal or casting.
 
-Use it for gearboxes, brackets, housings, enclosures, fixtures, shafts, pulleys, plates and sheet-metal parts, made by
-CNC machining, 3D printing, laser cutting and bending, injection molding or casting.
+![A planetary gearbox designed by AI-Gineer, assembled and cut open to show the gears](examples/planetary_gearbox/gearbox.jpg)
+
+**The whole prompt:**
+
+> Use AI-Gineer to design a 5:1 planetary gearbox that bolts to the face of a NEMA 23 stepper motor (17 in-lb peak) and drives a small turntable through a 1/2 inch output shaft. I want a ribbed aluminum housing I can have CNC machined, about 4 made. I was going to make everything inside it out of steel with 1/4 inch thick walls on the housing so it lasts. I can't answer questions right now, so use your judgment and take it all the way to finished parts.
+
+One prompt, no follow-ups. The pictures are rendered from the STEP files it made, without the motor.
+
+![The same gearbox taken apart: screws, pilot ring, sun and ring gears, planets, carrier and shaft, bearings and housing](examples/planetary_gearbox/exploded.jpg)
+
+## It questions the job before it draws anything
+The prompt asked for 1/4 inch walls and all-steel insides "so it lasts". AI-Gineer went after the reason instead of the
+number:
+
+| You said | What it found | What it did |
+|---|---|---|
+| 1/4 inch housing walls | The walls aren't what wears out. They add 0.26 lb and make it 0.3 inch wider. | 0.100 inch walls with 16 ribs. The stress safety factor is still 58 |
+| Everything inside in steel | Right for the gears, but plain steel teeth had little margin on wear: a safety factor of 1.21. | Kept the steel, hardened the teeth that wear (1.52), and made the one ring that carries no load aluminum |
+| Build a gearbox | A stock 5:1 gearbox costs about $34. | Put that first on its list of questions, then built what was asked, since nobody could answer |
+
+That's the order it works in:
+
+1. **Question every requirement,** yours and its own, and tie each one to a reason.
+2. **Delete** parts and features that don't earn their place. This gearbox lost an adapter plate, a bearing cover and a
+   second carrier plate.
+3. **Simplify** what is left and choose how each part will be made.
+4. **Model and check,** then look at the result and do a second pass.
+
+You stay in charge. It asks before it drops something you asked for, and anything you lock stays locked while it tells you
+what the lock costs. In this run it couldn't ask, so it listed every change for review.
+
+**What was checked here:** clearances at nominal and worst case, gear teeth, bearing life, bolted joints, five tolerance
+stack-ups, taking it apart for service, and stress on the housing, carrier and pins. The lowest safety factor is 1.52, on
+tooth contact. **What wasn't:** nobody has built it. Fatigue, heat, noise and efficiency weren't checked, and the motor
+model and turntable load are assumptions. The [full record](examples/planetary_gearbox/README.md) has the numbers, the
+challenge list and the code.
 
 ## Try it
 Ask in plain words, or start with a command:
@@ -101,6 +136,7 @@ Questions, bugs or a security concern: open an issue at https://github.com/gmont
 ## For contributors
 - `skills/ai-gineer/SKILL.md` is the workflow, `references/` holds the design and process knowledge it loads on demand, and
   `lib/aigineer/` is the Python library.
+- `examples/planetary_gearbox/` is the gearbox above, with everything it was built from.
 - `examples/checks/run.py` works through the stress, stack-up, joint, bearing, drawing and sheet-metal checks.
 - `qualification/` is the test suite. Run
   `python3 qualification/run.py --lib skills/ai-gineer/lib` before you change a check.

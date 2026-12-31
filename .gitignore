@@ -3,3 +3,4 @@ __pycache__/
 scratch_*/
 examples/*/out/
 .aigineer_cache/
+examples/*/drawings/

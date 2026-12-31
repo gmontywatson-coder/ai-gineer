@@ -1,6 +1,6 @@
 {
   "name": "ai-gineer",
-  "description": "AI-Gineer, a plugin that has Claude design mechanical parts and mechanisms in CAD and check them before they are made.",
+  "description": "AI-Gineer, a plugin that has Claude design real, manufacturable parts and assemblies in CAD and check them before they are made.",
   "owner": {
     "name": "AI-Gineer"
   },
@@ -8,7 +8,7 @@
     {
       "name": "ai-gineer",
       "source": "./",
-      "description": "Design mechanical parts and mechanisms in CAD: Claude questions the spec, models the parts, checks fit, tolerances, strength and how each one gets made, then gives you STEP files for Onshape or any CAD program."
+      "description": "Design real, manufacturable parts and assemblies from a plain description. AI-Gineer follows the engineering process, not just the checks: it challenges your constraints, cuts what isn't needed and looks for a better design than the one you asked for. Then it models the parts, checks fit, strength and tolerances for CNC, 3D printing, sheet metal or casting, and gives you STEP files for Onshape or any CAD program."
     }
   ]
 }
