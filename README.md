@@ -70,6 +70,21 @@ Ask in plain words, or start with a command:
 - **Files for the shop.** Named STEP files, a BOM, mass and center of gravity, one-page drawings with the tolerances that
   matter, and a list of what changed since last time.
 
+**How long a full check takes** depends on the assembly. 0.4.1 made it faster where detailed parts sit close together, like
+meshing gears, and left it about the same elsewhere. These are medians on one 4-core cloud computer, with the same findings
+from both versions:
+
+| What was timed | 0.4.0 | 0.4.1 |
+|---|---|---|
+| The planetary gearbox above, 44 parts: full check with export | 282 s | 76 s |
+| The same gearbox, one number changed, then released | 260 s | 74 s |
+| A made-up plate assembly, 52 parts, with a 654-face plate: full check with export | 63 s | 61 s |
+| The idler gear example, 13 parts: full check with export | 24 s | 24 s |
+| A quick preview of the gearbox | 17 s | 17 s |
+
+Your own assembly may gain more, less or nothing. To measure whole parts every time, as an audit, set
+`AIGINEER_FULL_DISTANCE=1`.
+
 The checks find a lot, but they don't replace an engineer. Have a qualified person review anything where a failure could
 hurt someone, and read the report's list of assumptions before you order parts.
 
