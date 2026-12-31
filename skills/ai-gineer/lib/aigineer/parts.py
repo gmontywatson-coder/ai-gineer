@@ -780,7 +780,7 @@ class Module:
         every neighbour it can reach, and nothing unchanged is measured twice. A change to the library, to a rule table or
         limit in memory, or to the way of measuring makes the saved results that rest on it unusable. Returns (problems, quality, stats).
         This is a working check, and what it says is advice: it looks for near faces with a mesh (nearby.py), while export() always
-        measures whole solids, from scratch, whatever this said. AIGINEER_FULL_DISTANCE=1 makes this an audit: whole solids,
+        measures the solids themselves, from scratch, whatever this said. AIGINEER_FULL_DISTANCE=1 makes this an audit: whole solids,
         nothing reused. Parts with fine detail pending are checked as their
         plain shapes unless detail=True; the report says which, and the export draws and checks them all."""
         import time as _t

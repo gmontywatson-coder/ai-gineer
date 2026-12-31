@@ -40,7 +40,7 @@ def own(s):
 
 def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=None):
     """Clearance of one pair, nominal and worst case. -> (how, problem or None)
-    how: "measured" (the kernel's distance between the two whole solids), or with screen=True, in a working check only, "near"
+    how: "measured" (the kernel's distance between the two solids, or proof that it is over the limit: within.py), or with screen=True, in a working check only, "near"
     (the faces a mesh search found within reach, or none found) or "rough" (a mesh bound cleared it)."""
     t = {} if t is None else t
     # clear means clear at the worst case too, so nothing may be waved through on less than need plus both tolerances
@@ -52,8 +52,10 @@ def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=N
             return how, None
     if d is None:
         t0 = time.perf_counter()
-        d, how = a.distance_to(b), "measured"
+        (d, _), how = _distance(a, b, max(gate, touch) + 1e-6), "measured"
         t["exact distance"] = t.get("exact distance", 0) + time.perf_counter() - t0
+        if d is None:                                  # sure to be over every limit below
+            return how, None
     if d < touch:
         t0 = time.perf_counter()
         ov = own(a) & own(b)
@@ -66,6 +68,20 @@ def pair_unit(a, b, ida, idb, tola, tolb, need, moving, touch, screen=False, t=N
         if d < need or wc < need:
             return how, dict(kind="clearance", need=need, nominal=round(d, 4), worst=round(wc, 4))
     return how, None
+
+
+def _distance(a, b, limit, off=(0.0, 0.0, 0.0)):
+    """(distance, distance) of two solids, a shifted by off, or (None, what they are sure to be apart) when that is the limit or more."""
+    from build123d import Pos
+    from . import nearby, within
+    if nearby.enabled():
+        try:
+            return within.under(a, b, limit, off)
+        except within.Unfinished:
+            pass
+    # body by body: asked about a part of several bodies, the kernel doesn't notice something buried inside one of them
+    d = min(x.distance_to(y) for x in (Pos(*off) * a if any(off) else a).solids() for y in b.solids())
+    return d, d
 
 
 def allowed_unit(a, b):
@@ -94,8 +110,8 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
     """Where a set of bodies moving along path (legs in in, checked every 'step') first runs into one obstacle:
     (step number, offset) or None. At each step every moving body that touches the obstacle (0.0001 in or closer) gets
     a boolean, and more than 1e-5 cubic inches of overlap is a hit. A body a distance g away can't touch before it has moved
-    g, so the steps up to there need no measuring; g is the gap between boxes that are sure to hold the parts (bounds.py), or the
-    kernel's distance between the whole solids. screen=True (a working check only) measures the near faces a mesh search finds.
+    g, so the steps up to there need no measuring; g is the gap between boxes that are sure to hold the parts or their faces (bounds.py), or the
+    kernel's distance between the solids. screen=True (a working check only) measures the near faces a mesh search finds.
     steps: (first, every) to do only that share of a long sweep, steps first, first + every and so on; the earliest hit of all the shares is
     the sweep's hit."""
     import math
@@ -131,12 +147,12 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
                     except nearby.Untrusted:
                         ms = None
                 if ms is None:
-                    ms = Pos(*off) * s
-                    d = ms.distance_to(o)
+                    d, sure = _distance(s, o, 1e-4 + 1e-9, off)
                     t["exact distance"] = t.get("exact distance", 0) + time.perf_counter() - t0
-                    if d > 1e-4:
-                        nxt[m] = tk + d - 1e-6
+                    if d is None or d > 1e-4:
+                        nxt[m] = tk + sure - 1e-6
                         continue
+                    ms = Pos(*off) * s
                 t0 = time.perf_counter()
                 ov = own(ms) & own(o)
                 v = sum(x.volume for x in ov.solids()) if ov else 0.0

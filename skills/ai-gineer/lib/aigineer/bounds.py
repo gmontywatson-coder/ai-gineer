@@ -73,6 +73,122 @@ def _kind(f):
     return _name(_k("BRepAdaptor", "BRepAdaptor_Surface")(f.wrapped, False).GetType())
 
 
+class Faces:
+    """Every face of a solid with a box that is sure to hold it (box() above, one face at a time); for a flat or round one the plane or cylinder it
+    lies on; and for a flat ring or a chamfer round a hole the drum inside it that it stays out of. A face of an unknown kind, or one too loose to
+    bound, gets a box without limits: it is near everything."""
+
+    def __init__(self, shape):
+        import numpy as np
+        self.of, boxes, flat, round_, hollow = list(shape.faces()), [], [], [], []
+        Tool = _k("BRep", "BRep_Tool")
+        for n, f in enumerate(self.of):
+            pts, tol = _face(f), Tool.Tolerance_s(f.wrapped)
+            for v in f.vertices():
+                tol = max(tol, Tool.Tolerance_s(v.wrapped))
+                pts = None if pts is None else pts + [_xyz(Tool.Pnt_s(v.wrapped))]
+            for e in f.edges():
+                tol = max(tol, Tool.Tolerance_s(e.wrapped))
+                got = None if pts is None else [] if Tool.Degenerated_s(e.wrapped) else _edge(e.wrapped)
+                pts = None if got is None else pts + got
+            if not pts or tol > 0.05:
+                boxes.append(EVERYWHERE)
+                continue
+            pad = 2 * tol + 1e-6                       # an edge lies within its tolerance of the face, and a corner of the edge
+            boxes.append(tuple(min(p[i] for p in pts) - pad for i in range(3)) + tuple(max(p[i] for p in pts) + pad for i in range(3)))
+            s = _k("BRepAdaptor", "BRepAdaptor_Surface")(f.wrapped, False); k = _name(s.GetType())
+            if k == "Plane":
+                g = s.Plane(); d = _xyz(g.Axis().Direction()); flat.append((n, *d, *_xyz(g.Location()), 0.0, pad))
+                hollow += [(n, *d, *c, r, pad) for c, r in _holes(f, d, _xyz(g.Location()))]
+            elif k == "Cylinder":
+                g = s.Cylinder(); round_.append((n, *_xyz(g.Axis().Direction()), *_xyz(g.Location()), g.Radius(), pad))
+            elif k == "Cone":
+                g = s.Cone(); r = _least_round(f)
+                if r:
+                    hollow.append((n, *_xyz(g.Axis().Direction()), *_xyz(g.Location()), r, pad))
+        self.boxes = np.array(boxes, dtype=float).reshape(-1, 6)
+        self.flat, self.round, self.hollow = (np.array(x, dtype=float).reshape(-1, 9) for x in (flat, round_, hollow))
+
+    def shifted(self, off):
+        import copy
+        import numpy as np
+        s, o = copy.copy(self), np.array(off, dtype=float)
+        s.boxes = self.boxes + np.concatenate([o, o])
+        for k in ("flat", "round", "hollow"):
+            x = getattr(self, k).copy(); x[:, 4:7] += o; setattr(s, k, x)
+        return s
+
+
+def _holes(f, d, at):
+    """[(middle, radius)] of a disk inside each hole of a flat face that none of the face lies in: no edge of the face comes into the disk, so the disk is
+    all face or no face, and its middle is asked."""
+    out = []
+    for w in f.inner_wires():
+        c = tuple(w.bounding_box().center()); up = sum((c[i] - at[i]) * d[i] for i in range(3))
+        c = tuple(c[i] - up * d[i] for i in range(3))
+        r = min(_edge_from(e.wrapped, c) for e in f.edges())
+        if r > 1e-3 and not f.is_inside(c):
+            out.append((c, r))
+    return out
+
+
+def _edge_from(w, c):
+    """a distance that the point c, in the plane of a flat face, is sure to be from one of its edges"""
+    a = _k("BRepAdaptor", "BRepAdaptor_Curve")(w)
+    if _name(a.GetType()) == "Circle":
+        g = a.Circle(); return abs(math.dist(_xyz(g.Location()), c) - g.Radius())
+    p = _edge(w)
+    return math.sqrt(sum(max(0.0, min(q[i] for q in p) - c[i], c[i] - max(q[i] for q in p)) ** 2 for i in range(3))) if p else 0.0
+
+
+def _least_round(f):
+    """the least radius of a cone's face that is bounded by circles round its axis and straight lines up it: it is made of straight lines from boundary to
+    boundary, so no point of it is nearer the axis. None for any other"""
+    r = []
+    for e in f.edges():
+        a = _k("BRepAdaptor", "BRepAdaptor_Curve")(e.wrapped); k = _name(a.GetType())
+        if k == "Circle":
+            r.append(a.Circle().Radius())
+        elif k != "Line":
+            return None
+    return min(r) if len(r) > 1 else None
+
+
+def faces(shape):
+    from .fingerprint import _get
+    return _get(shape, "sure_faces", lambda: Faces(shape))
+
+
+def apart(a, b):
+    """For every face of a and every face of b: a distance they are sure to be apart, 0 where nothing is known. The most of two things: the gap between
+    their boxes, and how far one's box stays from the plane or cylinder the other lies on, or inside its hole."""
+    import numpy as np
+    A, B = a.boxes, b.boxes
+    g = np.maximum(0.0, np.maximum(A[:, None, :3] - B[None, :, 3:], B[None, :, :3] - A[:, None, 3:]))
+    return np.maximum(np.sqrt((g * g).sum(2)), np.maximum(_off(A, b), _off(B, a).T))
+
+
+def _off(X, f):
+    """how far each box of X is sure to stay from each face of f, by what the face lies on and the holes in it"""
+    import numpy as np
+    out, ok = np.zeros((len(X), len(f.of))), np.isfinite(X).all(1)
+    c, h = (X[ok, None, :3] + X[ok, None, 3:]) / 2, (X[ok, None, 3:] - X[ok, None, :3]) / 2
+    for S, how in ((f.flat, "flat"), (f.round, "round"), (f.hollow, "hollow")):
+        if not len(S) or not len(c):
+            continue
+        d, w = S[None, :, 1:4], c - S[None, :, 4:7]
+        along = (w * d).sum(2)
+        if how == "flat":
+            far = np.abs(along) - (h * np.abs(d)).sum(2)
+        else:                                          # the box lies within its half diagonal of its middle
+            far = S[:, 7] - np.linalg.norm(w - along[:, :, None] * d, axis=2)
+            far = (np.abs(far) if how == "round" else far) - np.sqrt((h * h).sum(2))
+        far, rows = far - S[:, 8], np.flatnonzero(ok)
+        for k, n in enumerate(S[:, 0].astype(int)):    # a face can have several holes
+            out[rows, n] = np.maximum(out[rows, n], far[:, k])
+    return out
+
+
 # ---------------- edges ----------------
 def _edge(w):
     """points whose hull or box holds the edge, or None"""
