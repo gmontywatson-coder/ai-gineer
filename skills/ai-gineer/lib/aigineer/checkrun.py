@@ -96,7 +96,8 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
     a boolean, and more than 1e-5 cubic inches of overlap is a hit. A body a distance g away can't touch before it has moved
     g, so the steps up to there need no measuring; g is the gap between boxes that are sure to hold the parts (bounds.py), or the
     kernel's distance between the whole solids. screen=True (a working check only) measures the near faces a mesh search finds.
-    steps: (first, last) to do only that part of a long sweep; the earliest hit of all the parts is the sweep's hit."""
+    steps: (first, every) to do only that share of a long sweep, steps first, first + every and so on; the earliest hit of all the shares is
+    the sweep's hit."""
     import math
     from build123d import Pos
     from . import nearby
@@ -108,7 +109,7 @@ def sweep_unit(mv, o, path, step=0.05, t=None, steps=None, screen=False):
         L = math.sqrt(sum(c * c for c in leg)); n = max(1, int(math.ceil(L / step)))
         for k in range(1, n + 1):
             no += 1
-            if steps and not steps[0] <= no <= steps[1]:
+            if steps and (no < steps[0] or (no - steps[0]) % steps[1]):
                 continue
             off = tuple(at[i] + leg[i] * k / n for i in range(3)); tk = trav + L * k / n
             for m, s in enumerate(mv):
@@ -191,13 +192,12 @@ def _count_steps(path, step=0.05):
 
 
 def _split(u, seconds):
-    """A long sweep as several shorter ones over consecutive steps, so one slow service step can't hold up the rest."""
+    """A long sweep shared out among several units, each taking every k-th step, so one slow service step can't hold up the rest. The slow steps lie
+    together, where the parts still sit in each other: shares of consecutive steps would leave them all to one worker."""
     if u["kind"] != "sweep" or seconds < SPLIT_SECONDS:
         return [u]
-    n = _count_steps(u["path"])
-    k = min(n, int(seconds / SPLIT_SECONDS) + 1)
-    cut = [round(i * n / k) for i in range(k + 1)]
-    return [dict(u, steps=(a + 1, b), label=f"{u['label']} steps {a + 1} to {b}") for a, b in zip(cut, cut[1:]) if b > a]
+    k = min(_count_steps(u["path"]), int(seconds / SPLIT_SECONDS) + 1)
+    return [dict(u, steps=(i + 1, k), label=f"{u['label']} share {i + 1} of {k}") for i in range(k)]
 
 
 def _join(rs):
