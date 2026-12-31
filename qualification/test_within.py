@@ -149,12 +149,31 @@ class Sweeps(unittest.TestCase):
         self.assertIsNone(checkrun.sweep_unit([self.PATHS["teeth_slide_out"][0]], self.PATHS["teeth_slide_out"][1], [(0, 0, -.8)]))
         self.assertIsNotNone(checkrun.sweep_unit([self.PATHS["digs_in_at_the_last_step"][0]], one(Box(1, 1, 1)), [(0, 0, -.46)]))
 
+    def test_a_thin_web_met_at_one_step_only(self):
+        """Both are thinner than a step and the boxes overlap all the way, so one jump too far, or one step in nobody's share, goes through it."""
+        a = one(Pos(0, 0, .9) * Box(.5, .5, .01))
+        for k in (1, 3, 8, 20, 31):
+            b = one(Box(2, 2, 2) - Box(1.6, 1.6, 3) + Pos(0, 0, .9 - .05 * k) * Box(1.7, 1.7, .01))
+            self.assertEqual(checkrun.sweep_unit([a], b, [(0, 0, -1.8)])[0], k)
+            for n in (2, 3, 7):
+                got = [checkrun.sweep_unit([a], b, [(0, 0, -1.8)], steps=(i + 1, n)) for i in range(n)]
+                self.assertEqual([g[0] for g in got if g], [k], (k, n))
+
     def test_every_step_is_in_one_share(self):
         u = dict(kind="sweep", label="s", path=[(0, 0, -1.02), (.33, 0, 0)])
         for seconds in (20, 100, 1e5):
             bits = checkrun._split(u, seconds); n = checkrun._count_steps(u["path"])
             self.assertEqual(sorted(k for b in bits for k in range(1, n + 1) if k >= b["steps"][0] and (k - b["steps"][0]) % b["steps"][1] == 0), list(range(1, n + 1)))
             self.assertEqual(len({b["label"] for b in bits}), len(bits))
+
+
+class Buried(unittest.TestCase):
+    def test_in_the_one_that_moved_and_in_the_one_that_did_not(self):
+        big, bit, off = one(Box(1, 1, 1)), one(Pos(3.1, .1, .1) * Box(.1, .1, .1)), (3.0, 0.0, 0.0)
+        self.assertEqual(within.under(big, bit, TOUCH, off), (0.0, 0.0))
+        self.assertEqual(within.under(bit, big, TOUCH, tuple(-x for x in off)), (0.0, 0.0))
+        for x, y in ((big, bit), (bit, big)):
+            self.assertIsNone(within.under(x, y, TOUCH)[0])
 
 
 class WhatWasMissed(unittest.TestCase):

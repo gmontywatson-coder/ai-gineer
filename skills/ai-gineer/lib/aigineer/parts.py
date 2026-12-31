@@ -495,7 +495,7 @@ class Module:
         at nominal AND worst case (gap minus both parts' surface tolerances). Pairs in the same group may
         touch but must not overlap, unless one lists the other in allow. Gear teeth, once drawn, must not overlap whatever allow
         says (_allowed). Returns a list of problems.
-        mode: "full" (what you get unless check_changed is asking) measures whole solids, and is the only one a release rests
+        mode: "full" (what you get unless check_changed is asking) measures with the kernel or proves it needn't, and is the only one a release rests
         on; "screen" is the working check's quick look."""
         P = self.parts
         units = self._pair_units(rule, touch, mode)

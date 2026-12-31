@@ -73,6 +73,9 @@ def _kind(f):
     return _name(_k("BRepAdaptor", "BRepAdaptor_Surface")(f.wrapped, False).GetType())
 
 
+HOLES = 4                                  # speed only: a hole left out costs a measurement, never an answer
+
+
 class Faces:
     """Every face of a solid with a box that is sure to hold it (box() above, one face at a time); for a flat or round one the plane or cylinder it
     lies on; and for a flat ring or a chamfer round a hole the drum inside it that it stays out of. A face of an unknown kind, or one too loose to
@@ -121,9 +124,10 @@ class Faces:
 
 def _holes(f, d, at):
     """[(middle, radius)] of a disk inside each hole of a flat face that none of the face lies in: no edge of the face comes into the disk, so the disk is
-    all face or no face, and its middle is asked."""
-    out = []
-    for w in f.inner_wires():
+    all face or no face, and its middle is asked. Not for a face with more than HOLES of them: finding them takes longer than it saves on a plate, whose
+    other holes are near whatever stands in this one."""
+    out, wires = [], f.inner_wires()
+    for w in wires if len(wires) <= HOLES else ():
         c = tuple(w.bounding_box().center()); up = sum((c[i] - at[i]) * d[i] for i in range(3))
         c = tuple(c[i] - up * d[i] for i in range(3))
         r = min(_edge_from(e.wrapped, c) for e in f.edges())
