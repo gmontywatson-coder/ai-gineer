@@ -849,8 +849,9 @@ class Module:
         try:
             with perf.timed("draw fine detail"):
                 self.realize()                    # every export carries the real detail, and its full check sees it
+            from . import edit
+            edit.before_publish(self, out_dir)
             if getattr(self, "change_asked", None):   # first, because the full check can be long
-                from . import edit
                 bad = edit.contract(self, out_dir)[1]
                 if bad:
                     raise release.ReleaseError("not published, the last release stands: " + "; ".join(bad[:4]) + (f"; and {len(bad) - 4} more" if len(bad) > 4 else "")
@@ -861,16 +862,17 @@ class Module:
                 release.publish(root, final)
             for w in self.outside:
                 print("OUTSIDE EDIT:", w)
-            if self.since or self.since is None:
-                from .edit import since_text
-                print("Since the last release, " + since_text(self.since))
+            if edit.PATCHING:
+                edit.PATCHING["done"] = True
+            print("Since the last release, " + edit.since_text(self.since))
+            print("The full check: " + edit.flags_text(self.flags))
         finally:
             shutil.rmtree(root, ignore_errors=True)
         self.last_check_mode, self.last_quality = "full", qual
         return final, mr, chk, changed
 
     def _export_to(self, root, final, simple, previews):
-        from . import perf, release
+        from . import edit, perf, release
         ts = "2000-01-01T00:00:00"
         manifest, prior, files = {}, {}, []
         self._steps_written, self._stand_ins = 0, []
@@ -893,7 +895,7 @@ class Module:
                 with perf.timed("write part STEPs"):
                     export_step(_copy_of(p.shape), path, unit=Unit.IN, timestamp=ts)      # the kernel's STEP writer adds to what it writes
                 self._steps_written += 1
-            manifest[p.full_name] = dict(file=rel, sha1=h)
+            manifest[p.full_name] = dict(file=rel, sha1=h, how=edit.made(p))
             files.append((p.pn, rel, [n]))
         self.no_blank = {}
         for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
@@ -983,13 +985,18 @@ class Module:
             pass
         if getattr(self, "outside", None):
             self.review["OUTSIDE EDITS"] = list(self.outside)
-        from . import edit
         with perf.timed("compare with the last release"):
-            self.since = edit.since(self, final, keep=final + ".before")
+            self.since = edit.since(self, final, keep=final + ".before"); self.flags = edit.flags_since(final, qual, chk)
+        if edit.FEATURES:
+            open(os.path.join(root, "FEATURES.md"), "w").write(edit.map_text(self, edit.the_spec()))
         c, d = (self.change_asked, self.change_result()) if getattr(self, "change_asked", None) else (None, None); L, show = [], None
         if self.since:
             L = ["# Since the last release", "", "```", edit.since_text(self.since), "```", ""]
             show = next(((k, v, "since the last release") for k, v in (self.since or {}).items() if not isinstance(v, str) and v["removed"] is not None), None)
+        elif self.since == {}:                     # the same design again (a note, a comment): what the last release changed is still what there is to say
+            for n in ("CHANGE.md", "change.png"):
+                if os.path.isfile(os.path.join(final, n)) and not c:
+                    shutil.copy2(os.path.join(final, n), os.path.join(root, n))
         if c and d["removed"] is not None:
             L += [f"# {c.get('asked', 'change')}", "", f"From {(c.get('base') or {}).get('file', 'the accepted part') if isinstance(c.get('base'), dict) else 'the accepted part'}. Agreed by: {c.get('by', 'nobody named')}", "", "```", edit.change_text(d, c["part"]), "```", ""]
             show = show or (c["part"], d, c.get("asked", ""))
@@ -1030,7 +1037,7 @@ class Module:
         except Exception as e:                    # a report about speed never stops an export
             print("performance report skipped:", e)
         # last: what this release holds, file by file. release.verify() checks a folder against it, now and any time later
-        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), profile=profiles.stamp(), parts=manifest, changed_since_last=changed,
+        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), profile=profiles.stamp(), source=edit.source(), parts=manifest, changed_since_last=changed,
                                                             removed_since_last=removed, files=release.listing(root)))
         return mr, chk, qual, changed
 

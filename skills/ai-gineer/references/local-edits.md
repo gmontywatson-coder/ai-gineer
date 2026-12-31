@@ -4,9 +4,14 @@ Read this when a part was accepted and somebody wants something about it differe
 part is the starting point. What they didn't mention is right as it is until somebody says otherwise, and that includes how it looks.
 
 ## A number changes (a depth, a hole, a wall)
-Change it in `spec.py`, run the section once, and look at `change.png`. The export prints **Since the last release**: what was taken and added, how much and
-where, for every part that differs. If that is what was asked and nothing else, it is done. Write no comparison of your own, and no `CHANGE`. If the number
-is shared and only one place was meant, give that place its own number first. Then say what the change does to whatever it can reach: the wall, the load, the print.
+    python3 -m aigineer.edit release sec_x.py --set "RELIEF.left.depth-=2mm"      or =2mm, or +=2mm
+It changes that number in `spec.py`, makes the full release and prints **Since the last release**: what was taken and added, how much and where, any new flag, and any
+safety factor that was worked out on the old shape. If the release can't be made, the number goes back. If that is what was asked and nothing else, it is done: write no
+comparison of your own, and no `CHANGE`. If the number is shared and only one place was meant, give that place its own number first. Then look at `change.png` and say what the change does to
+whatever it can reach: the wall, the load, the print.
+
+A material, a process or a print direction isn't a number. It changes what every strength, fit and process result rests on, with the shape the same. Change it in the
+SPEC, go through those again, and export: it is listed as made differently.
 
 ## New geometry on an accepted part
 1. **Say what may change.** Read the SPEC, the accepted STEP and any note about the part. Then write `CHANGE` in the SPEC: the part, what was asked in
@@ -33,8 +38,8 @@ is shared and only one place was meant, give that place its own number first. Th
 ## Look, check once, release once
     python3 -m aigineer.edit try sec_x.py --set RELIEF.left.depth=2mm      drawn in a copy and compared: PREVIEW, nothing checked
     python3 -m aigineer.edit try sec_x.py .try/patch.json --check          the working check on the one you picked: CHECKED
-    python3 -m aigineer.edit accept sec_x.py .try/patch.json               into spec.py. `undo` takes back that value and nothing else
-    python3 sec_x.py                                                       the release, with its full check, once
+    python3 -m aigineer.edit release sec_x.py .try/patch.json              into spec.py and the release, with its full check, once
+    python3 -m aigineer.edit undo sec_x.py .try/patch.json                 takes back that value and nothing else
 
 The first three are for trying a value before it is kept. New geometry has no patch yet: write it, then `AIGINEER_STAGE=preview python3 sec_x.py` (or `check`) draws and compares it the same way.
 `change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. With a `CHANGE`, the gate fails on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved. The export then stops and the last

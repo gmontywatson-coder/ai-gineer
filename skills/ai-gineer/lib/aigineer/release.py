@@ -30,7 +30,7 @@ def sha(path):
 def _names(name):
     """files an export writes at the top of a release, by this version of the library or an earlier one"""
     return {f"{name}_full.step", f"{name}_simple.step", f"{name}_iso.png", f"{name}_top.png", "BOM.csv", "check.json", "report.md",
-            "DRAWINGS.md", "DEPENDS.md", "CHANGE.md", "change.png", "check.previous.json", "report.previous.md", *UNLISTED}
+            "DRAWINGS.md", "DEPENDS.md", "CHANGE.md", "change.png", "FEATURES.md", "check.previous.json", "report.previous.md", *UNLISTED}
 
 
 def _beside(root, what):

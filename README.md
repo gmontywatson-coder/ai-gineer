@@ -8,6 +8,7 @@ Comments, branches, assemblies and drawings stay in Onshape.
 ## What is inside
 - `skills/ai-gineer/SKILL.md`: the workflow (intake questions first, SPEC, section by section, check and look
   with a part-quality gate and a second pass, drop, report).
+- `skills/edit-part/SKILL.md`: a short one for changing one thing in a part that already exists, so a small edit doesn't load the whole workflow.
 - `skills/ai-gineer/lib/aigineer/`: the library: involute spur gears with backlash thinning, simplified
   gear/pulley disks, HTD/GT2 pulleys with flanges, belt space claims and stock-length centre
   distances, bearings as races, stock-length screws, the part registry (names with material suffix,

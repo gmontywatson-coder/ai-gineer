@@ -190,9 +190,11 @@ class Patches(unittest.TestCase):
 
     def test_refused(self):
         s = self.spec()
-        for path, v, why in (("REL.b.depth", "1in", "EDIT table"), ("REL.a.depth", "2", "is in in"), ("REL.a.depth", "__import__('os')", "not a number"), ("REL.a.depth", "nanin", "not a number"), ("REL.a.depth", "3 deg", "is in in")):
+        for path, v, why in (("REL.b.depth", "1", "EDIT table"), ("REL.a.depth", "2", "is in in"), ("REL.a.depth", "__import__('os')", "not a number"), ("REL.a.depth", "nanin", "not a number"), ("REL.a.depth", "3 deg", "is in in")):
             with self.assertRaisesRegex(edit.EditError, why):
                 edit.make_patch({path: v}, s)
+        with self.assertRaisesRegex(edit.EditError, "not in the SPEC's EDIT table"):
+            edit.write(edit.make_patch({"REL.b.depth": "1in"}, s), self.p, s)
         with self.assertRaisesRegex(edit.EditError, "outside 0.1 to 1.2"):
             edit.write(edit.make_patch({"REL.a.depth": "1.3in"}, s), self.p, s)
         with self.assertRaisesRegex(edit.EditError, "not a plain number"):
@@ -239,9 +241,9 @@ class WholePath(unittest.TestCase):
         self.assertIn("0.0000 added", c); self.assertNotIn("NOT AGREED", c); self.assertTrue(os.path.getsize(os.path.join(self.d, "out", "saddle", "change.png")) > 10000)
 
     def test_one_depth(self):
-        self.tool("map", self.sec); was = self.whole(); o = self.tool("try", self.sec, "--set", "RELIEF.left.depth=20mm"); d = self.result()
+        run(self.sec, cwd=self.t, AIGINEER_CACHE=self.cache); was = self.whole(); o = self.tool("try", self.sec, "--set", "RELIEF.left.depth=20mm"); d = self.result()
         self.assertEqual(o.returncode, 0, o.stdout); self.assertFalse(d["release"]); self.assertIn("not checked", str(d["quality"]))
-        self.assertEqual(sorted(x.split(":")[0].split(".")[-1] for x in d["rebuilt"]), ["relief_left", "saddle"]); self.assertEqual(d["reused"], 2)      # the other cutter and the old part load
+        new = {x.split(":")[0].split(".")[-1] for x in d["rebuilt"]}; self.assertLessEqual({"relief_left", "saddle"}, new); self.assertNotIn("relief_right", new)      # the other cutter loads. The copy reads the old part's file for itself the first time
         self.assertEqual(self.whole(), was); self.assertEqual(open(self.spec).read(), self.src)
         clean = run("-m", "aigineer.edit", "try", self.sec, "--set", "RELIEF.left.depth=20mm", cwd=self.t, AIGINEER_CACHE=os.path.join(self.t, "none"))
         c = self.result(); self.assertEqual(clean.returncode, 0); self.assertEqual(c["reused"], 0); self.assertEqual(c["removed_in3"], d["removed_in3"]); self.assertEqual(c["mass_lb"], d["mass_lb"])
@@ -352,10 +354,88 @@ class SinceTheLastRelease(unittest.TestCase):
             return o.getvalue()
         far = lambda: box(10, 11, 0, 1, 0, 1)
         with tempfile.TemporaryDirectory() as t:
-            self.assertIn("there is none here", go(t, BLOCK(), far())); self.assertNotIn("Since", go(t, BLOCK(), far()))
+            self.assertIn("there is none here", go(t, BLOCK(), far())); self.assertIn("no part differs", go(t, BLOCK(), far()))
             o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1), far()); self.assertIn("Y-00: 0.5 in^3 taken, 0 added", o); self.assertIn("x 1.000 to 2.000", o); self.assertNotIn("Y-01", o)
             c = open(os.path.join(t, "s", "CHANGE.md")).read(); self.assertIn("0.5 in^3 taken", c); self.assertTrue(os.path.isfile(os.path.join(t, "s", "change.png")))
             o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1)); self.assertIn("Y-01: gone since", o); self.assertNotIn("Y-00", o); self.assertEqual(release.verify(os.path.join(t, "s")), [])
+
+
+class OneCommand(unittest.TestCase):
+    """a changed number and its release in one step, and the operations that aren't one"""
+    SEC = """import os
+from aigineer import *
+from aigineer.edit import feature
+import spec
+S = track(spec)
+@feature('plate', does='body')
+def plate():
+    s = box(0, S.L, 0, 2, 0, S.T)
+    return s.fillet(S.R, s.edges().filter_by(Axis.Z)).solids()[0] if S.R else s
+@feature('hole', does='cut', datum='left end')
+def hole():
+    return cyl(S.HOLE['x'], 1, S.HOLE['d'] / 2, -1, 5)
+@feature('slot', does='cut')
+def slot():
+    return box(2.5, 3, 0.5, 1.5, -1, 5) if S.SLOT['on'] else box(90, 91, 0, 1, 0, 1)
+@feature('lid', does='body')
+def lid():
+    return box(0, S.L, 0, 2, 5, 5 + S.LID)
+m = Module('a')
+m.add(Part('B-01', 'Plate', S.MAT, S.HOW, (plate() - hole() - slot()).solids()[0] if S.RAW else done(plate(), hole(), slot()), role='structure', sf=3.0))
+m.add(Part('B-02', 'Lid', 'AL', 'cnc_mill', lid(), role='structure'))
+m.export(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out'), previews=False)
+"""
+    SPEC = "L = 4.0\nT = 0.50\nLID = 0.25\nR = 0.25\nHOLE = dict(x=1.0, d=0.25)\nSLOT = dict(on=1)\nMAT = 'AL'\nHOW = 'cnc_mill'\nRAW = False\n"
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.t); self.sec, self.sp = os.path.join(self.t, "sec_a.py"), os.path.join(self.t, "spec.py")
+        open(self.sec, "w").write(self.SEC.replace("m = Module('a')", "@feature('done', does='finish')\ndef done(b, *c):\n    for x in c:\n        b = b - x\n    return b.solids()[0]\nm = Module('a')").replace("import os\n", "import os\nfrom build123d import Axis\n", 1)); open(self.sp, "w").write(self.SPEC)
+        o = run(self.sec, cwd=self.t); self.assertEqual(o.returncode, 0, o.stdout)
+    go = lambda s, *a: run("-m", "aigineer.edit", *a, cwd=s.t)
+    man = lambda s: json.load(open(os.path.join(s.t, "out", "a", "manifest.json")))
+
+    def test_move_a_hole_and_put_it_back(self):
+        was = self.man(); o = self.go("release", self.sec, "--set", "HOLE.x+=10mm"); self.assertEqual(o.returncode, 0, o.stdout); self.assertIn("read by hole", o.stdout); self.assertIn("still written as 3.0", o.stdout); self.assertIn("no limits", o.stdout)
+        now = self.man(); a, b = (next(v["sha1"] for k, v in x["parts"].items() if k.startswith("B-01")) for x in (was, now)); self.assertNotEqual(a, b); self.assertEqual(edit._load(self.sp).HOLE["x"], 1.393701)
+        self.assertEqual(self.go("undo", self.sec, os.path.join(self.t, ".try", "patch.json")).returncode, 0); self.assertEqual(open(self.sp).read(), self.SPEC)
+        self.assertEqual(run(self.sec, cwd=self.t).returncode, 0); self.assertEqual({k: v["sha1"] for k, v in self.man()["parts"].items()}, {k: v["sha1"] for k, v in was["parts"].items()})
+
+    def test_words_after_the_change_keep_its_record(self):
+        self.assertEqual(self.go("release", self.sec, "--set", "HOLE.x=1.5in").returncode, 0); c = os.path.join(self.t, "out", "a", "CHANGE.md"); was = open(c).read(); self.assertIn("in^3 taken", was)
+        open(self.sec, "a").write("# the hole still clears the edge by 2 d\n"); o = run(self.sec, cwd=self.t); self.assertIn("no part differs", o.stdout); self.assertEqual(open(c).read(), was)
+
+    def test_a_note_with_the_change_is_the_reason(self):
+        s = open(self.sec).read(); open(self.sec, "w").write(s.replace("role='structure', sf=3.0", "role='structure', sf=3.0, note='hand calc at x = 1.5: still 3.0'", 1))
+        o = self.go("release", self.sec, "--set", "HOLE.x=1.5in"); self.assertEqual(o.returncode, 0, o.stdout); self.assertNotIn("EVIDENCE", o.stdout)
+
+    def test_a_fillet_that_fails_and_one_that_works(self):
+        was = release.listing(os.path.join(self.t, "out")); o = self.go("release", self.sec, "--set", "R=3in"); self.assertEqual(o.returncode, 2, o.stdout); self.assertIn("the build stopped", o.stdout); self.assertEqual(open(self.sp).read(), self.SPEC); self.assertEqual(release.listing(os.path.join(self.t, "out")), was)
+        self.assertEqual(self.go("release", self.sec, "--set", "R=0.3in").returncode, 0); self.assertEqual(edit._load(self.sp).R, 0.3)
+
+    def test_a_shared_number_and_a_switch(self):
+        was = self.man(); o = self.go("release", self.sec, "--set", "L=4.5in"); self.assertEqual(o.returncode, 2); self.assertIn("B-01, B-02", o.stdout); self.assertEqual(open(self.sp).read(), self.SPEC); self.assertEqual(self.man(), was)
+        self.assertEqual(self.go("release", self.sec, "--set", "L=4.5in", "--all").returncode, 0); self.assertEqual(self.go("undo", self.sec, os.path.join(self.t, ".try", "patch.json")).returncode, 0)
+        self.assertEqual(self.go("release", self.sec, "--set", "SLOT.on=0count").returncode, 0); self.assertEqual(self.go("release", self.sec, "--set", "SLOT.on=1count").returncode, 0)
+        self.assertEqual(next(v["sha1"] for k, v in self.man()["parts"].items() if k.startswith("B-01")), next(v["sha1"] for k, v in was["parts"].items() if k.startswith("B-01")))
+
+    def test_the_copy_is_what_is_built(self):
+        """started from the project's own folder, where Python would find the old spec.py first"""
+        o = self.go("try", self.sec, "--set", "T=0.75in"); self.assertEqual(o.returncode, 0, o.stdout); d = json.load(open(os.path.join(self.t, ".try", "work", "out", "a.preview", "edit.json")))
+        self.assertEqual(d["features"]["plate"]["reads"]["T"], 0.75); self.assertEqual(d["moved_parts"], ["B-01"])
+
+    def test_a_material_is_not_a_number(self):
+        for p, v in (("MAT", "1in"), ("HOW", "2count")):
+            o = self.go("release", self.sec, "--set", f"{p}={v}"); self.assertEqual(o.returncode, 2); self.assertIn("not a number", o.stdout)
+        self.assertIn("say its unit", self.go("release", self.sec, "--set", "T=1").stdout); self.assertEqual(open(self.sp).read(), self.SPEC)
+        open(self.sp, "w").write(self.SPEC.replace("MAT = 'AL'", "MAT = 'FE'")); o = run(self.sec, cwd=self.t); self.assertIn("made differently (mat AL -> FE)", o.stdout); self.assertNotIn("in^3 taken", o.stdout)
+
+    def test_the_map_is_the_release_s_until_a_file_changes(self):
+        a = self.go("map", self.sec); self.assertIn("HOLE.x = 1.0", a.stdout); self.assertFalse(os.path.exists(os.path.join(self.t, ".try", "work")))
+        open(self.sp, "a").write("# later\n"); b = self.go("map", self.sec); self.assertEqual(a.stdout, b.stdout); self.assertTrue(os.path.exists(os.path.join(self.t, ".try", "work")))
+
+    def test_somebody_else_s_patch_still_needs_the_table(self):
+        p = os.path.join(self.t, "theirs.json"); json.dump(dict(set=[dict(at="HOLE.x", was=1.0, to=2.0, unit="in")], rests_on={}), open(p, "w"))
+        o = self.go("release", self.sec, p); self.assertEqual(o.returncode, 2); self.assertIn("EDIT table", o.stdout); self.assertEqual(open(self.sp).read(), self.SPEC)
 
 
 class NotAllCompared(unittest.TestCase):

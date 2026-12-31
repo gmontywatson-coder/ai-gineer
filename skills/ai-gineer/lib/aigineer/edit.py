@@ -16,6 +16,7 @@ In the SPEC, two small tables:
 
 On the command line, from the folder you always run in:
 
+    python3 -m aigineer.edit release sec_x.py --set "RELIEF.left.depth-=2mm"      change that number, build the full release, or put it back and say why
     python3 -m aigineer.edit map sec_x.py                                         where each feature is controlled and what uses it
     python3 -m aigineer.edit try sec_x.py --set RELIEF.left.depth=2mm             a preview in a copy. --check adds the working check
     python3 -m aigineer.edit accept sec_x.py .try/patch.json                      write the same patch to the real spec.py
@@ -26,7 +27,8 @@ PREVIEW: drawn and compared, nothing checked. CHECKED: the working check as well
 import argparse, ast, hashlib, io, json, math, os, re, shutil, subprocess, sys, time, tokenize
 
 FEATURES = {}            # feature name -> dict(fid, does, datum, check, file, line, fn), in the order they are defined
-STAGES = ("preview", "check")
+STAGES = ("preview", "check", "map")
+PATCHING = None          # while `release` runs: dict(set=[...], every=bool), read by Module.export before it publishes
 # One tolerance, a length: 0.0001 in. Two copies of one face from a Boolean, or a STEP file and its part, agree to about 1e-5; no shop holds 1e-4.
 # A piece of material counts when it is thicker than that (2 V / A), a piece of skin when it is wider (2 A / perimeter). Neither its volume nor its
 # area excuses it: a slit 0.001 wide counts at any length. What is thinner is reported, with its width, as rounding.
@@ -185,37 +187,44 @@ def quantity(text):
 
 
 def make_patch(sets, spec, by=""):
-    """sets: {SPEC entry: '2 mm'}. Bounds and unit come from the SPEC's EDIT table, and an entry that isn't in it can't be patched."""
+    """sets: {SPEC entry: '2 mm'}, or {'ENTRY-': '2 mm'} to take that much off and {'ENTRY+': ...} to add it. Unit and limits come from the SPEC's EDIT table.
+    A number that isn't in it can be tried by whoever owns the file, with its unit said, and has no limits to hold it to."""
     edit, out = getattr(spec, "EDIT", None) or {}, []
     for path, text in sets.items():
-        if path not in edit:
-            raise EditError(f"{path} is not in the SPEC's EDIT table, so it isn't open to a patch. Open: {', '.join(edit) or 'nothing'}")
-        v, u = quantity(text); want = edit[path].get("unit", "in")
+        sign, path = {"-": -1, "+": 1}.get(path[-1:], 0), path.rstrip("+-").strip(); e = edit.get(path) or {}
+        v, u = quantity(text)
+        if path not in edit and not u:
+            raise EditError(f"{path} isn't in the SPEC's EDIT table, so say its unit: {text}in, {text}mm, {text}deg or {text}count")
+        want = e.get("unit", "in") if e else "in" if u == "mm" else u
         u = "count" if want == "count" and not u else u
         if u != want and {u, want} != {"in", "mm"}:
             raise EditError(f"{path} is in {want or 'no unit'}: {text!r} doesn't say so")
         v = v if u == want else v * UNITS[u] / UNITS[want]
         was = _value(spec, path)
+        if not _num(was):
+            raise EditError(f"{path} is {was!r}, not a number: a material, a process or a choice changes what the checks rest on. Change it in the SPEC and go through the checks that use it")
+        v = was + sign * v if sign else v
         out.append(dict(at=path, was=was, to=int(v) if isinstance(was, int) and v == int(v) else round(v, 6), unit=want))
     return dict(set=out, by=by, rests_on={}, spec=getattr(spec, "SPEC_REV", ""))
 
 
-def refuse(patch, spec):
-    """[] if the patch can go on this SPEC, else why not. Text in it is never put in the source unless it is that same number."""
+def refuse(patch, spec, own=False):
+    """[] if the patch can go on this SPEC, else why not. own: made here just now, so it may name a number that isn't open to other people's patches. Text in it is never put in the source unless it is that same number."""
     edit, bad = getattr(spec, "EDIT", None) or {}, []
     if not isinstance(patch, dict) or not patch.get("set"):
         return ["this is not a patch: it sets nothing"]
     for s in patch["set"]:
         p = s.get("at")
-        if p not in edit:
+        if p not in edit and not own:
             bad.append(f"{p} is not in the SPEC's EDIT table"); continue
-        if not _num(s.get("to")) or s.get("unit") != edit[p].get("unit", "in"):
-            bad.append(f"{p}: {s.get('to')!r} {s.get('unit')} is not a number in {edit[p].get('unit', 'in')}"); continue
+        e = edit.get(p) or dict(unit=s.get("unit"))
+        if not _num(s.get("to")) or s.get("unit") != e.get("unit", "in"):
+            bad.append(f"{p}: {s.get('to')!r} {s.get('unit')} is not a number in {e.get('unit', 'in')}"); continue
         if s.get("to_text") and not (re.fullmatch(r"-?[0-9.eE+-]+", s["to_text"]) and float(s["to_text"]) == s["to"]):
             bad.append(f"{p}: {s['to_text']!r} is not {s['to']}"); continue
-        lo, hi = edit[p].get("least"), edit[p].get("most")
+        lo, hi = e.get("least"), e.get("most")
         if (lo is not None and s["to"] < lo) or (hi is not None and s["to"] > hi):
-            bad.append(f"{p}: {s['to']} is outside {lo} to {hi} ({edit[p].get('why', 'no reason given')})")
+            bad.append(f"{p}: {s['to']} is outside {lo} to {hi} ({e.get('why', 'no reason given')})")
         now = _value(spec, p)
         if not same(now, s.get("was")):
             bad.append(f"{p} is {now}, and the patch was made when it was {s.get('was')}: somebody changed it since")
@@ -229,9 +238,9 @@ def refuse(patch, spec):
     return bad
 
 
-def write(patch, path, spec):
+def write(patch, path, spec, own=False):
     """Put the patch into a spec.py. Only the digits change."""
-    bad = refuse(patch, spec)
+    bad = refuse(patch, spec, own)
     if bad:
         raise EditError("; ".join(bad))
     src = open(path, encoding="utf-8").read()
@@ -533,14 +542,22 @@ def since(m, final, most=8, faces=500, keep=None):
         man = json.load(open(os.path.join(final, "manifest.json"))); was = {k.split(" ")[0]: v for k, v in man["parts"].items()}
     except (OSError, ValueError, KeyError) as e:
         return {"the last release": f"can't be read ({type(e).__name__}), so nothing was compared with it"}
-    out, n = {}, 0
+    out, n, facts = {}, 0, {}
     for p in m.parts:
         w = was.pop(p.pn, None)
         if w is None:
             out[p.pn] = "new since the last release"; continue
         if _plain(p):
             out[p.pn] = "NOT COMPARED: its fine detail isn't drawn in a preview"; continue
-        if man.get("lib") == _lib_version() and w["sha1"] == _geom_hash(p.shape):
+        same_shape = man.get("lib") == _lib_version() and w["sha1"] == _geom_hash(p.shape); how = made(p); was_how = w.get("how") or how
+        new = {k: f"{was_how.get(k)} -> {how[k]}" for k in how if k not in ("sf", "note") and how[k] != was_how.get(k)}
+        if new:
+            facts[p.pn] = "made differently (" + ", ".join(f"{k} {v}" for k, v in new.items()) + "): strength, fits, process and weight have to be judged again, even where the shape is the same"
+        elif not same_shape and how["sf"] is not None and p.fea is None and "how" not in w:
+            facts[p.pn] = f"the safety factor is {how['sf']}, and the last release doesn't say what that rested on: see that the part's note= covers this shape"
+        elif not same_shape and how["sf"] is not None and p.fea is None and (how["sf"], how["note"]) == (was_how.get("sf"), was_how.get("note")):
+            facts[p.pn] = f"the safety factor is still written as {how['sf']} for the same reason, and the shape isn't what it was worked out on: work it out again, or say in the part's note= why it holds"
+        if same_shape:
             continue
         f = os.path.join(final, w["file"]); n += 1; k = len(p.shape.faces())
         if not os.path.isfile(f) or sha(f) != man["files"].get(w["file"], {}).get("sha256"):
@@ -554,17 +571,40 @@ def since(m, final, most=8, faces=500, keep=None):
             r = compare(accepted(f), p.shape)
             if r["removed"] is None or r["cut"] or r["add"]:
                 out[p.pn] = r
-    return {**out, **{k: "gone since the last release" for k in was}}
+    return {**out, **{k: "gone since the last release" for k in was}, **{k + " EVIDENCE": v for k, v in facts.items()}}
+
+
+def made(p):
+    """how a part is made and what its strength was put at: a change in one of these is a change, whatever the shape does"""
+    return dict(mat=p.mat, grade=p.grade or "", process=p.process or "", build=[round(float(v), 6) for v in p.build] if p.build else None, sf=p.sf, note=p.note or "")
+
+
+def flags_since(final, qual, chk):
+    """what the full check says now and didn't say in the last release, and how much of it is as it was -> (new, still there, gone)"""
+    try:
+        old = json.load(open(os.path.join(final, "check.json")))
+    except (OSError, ValueError):
+        return None
+    flat = lambda q, c: {f"{k}: {x}" for k, v in q.items() for x in v} | {"CLEARANCE: " + json.dumps(x, sort_keys=True, default=str) for x in c}
+    a, b = flat(old.get("quality", {}), old.get("problems", [])), flat(qual, chk)
+    return sorted(b - a), sorted(a & b), sorted(a - b)
+
+
+def flags_text(f):
+    if f is None:
+        return "no earlier check to set this one against"
+    new, same, gone = f
+    return "; ".join(([f"{len(new)} NEW: " + " | ".join(x[:300] for x in new[:6])] if new else ["none new"]) + ([f"{len(same)} as in the last release"] if same else []) + ([f"{len(gone)} gone"] if gone else []))
 
 
 def since_text(d):
     if d is None:
         return "there is none here to compare with"
-    L, no = [], [k for k, r in d.items() if isinstance(r, str) and "COMPARED" in r or not isinstance(r, str) and r["removed"] is None]
+    L, no = [], [k for k, r in d.items() if isinstance(r, str) and "NOT COMPARED" in r or not isinstance(r, str) and r["removed"] is None]
     for pn, r in d.items():
         if isinstance(r, str) or r["removed"] is None:
             L.append(f"{pn}: {r if isinstance(r, str) else r['problems'][0]}"); continue
-        L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added")
+        L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added, all of it listed here; the rest is the same solid")
         for w, bits in (("taken", r["cut"]), ("added", r["add"])):
             L += [f"  {w} {q.volume:.3g} at {_at(q)}" for q in bits[:8]] + ([f"  and {len(bits) - 8} more {w}"] if len(bits) > 8 else [])
     return "\n".join(L + ([f"NOT ALL COMPARED: {len(no)} changed part(s) weren't ({', '.join(no)})"] if no else [])) or "no part differs from it"
@@ -587,12 +627,38 @@ def moved_parts(m, released):
     return [p.pn for p in m.parts if was.get(p.pn) != _geom_hash(p.shape) and not _plain(p)] + [k for k in was if k not in {p.pn for p in m.parts}] if man.get("parts") else None
 
 
+def the_spec():
+    """the SPEC the named features read"""
+    from .buildcache import _Tracked
+    return next((object.__getattribute__(v, "_obj") for f in FEATURES.values() for v in f["fn"].__globals__.values() if isinstance(v, _Tracked)), None)
+
+
+def source():
+    """{file: SHA-256} of the project's own modules in this build, so a map or a package can tell whether it is still about them"""
+    from .release import sha
+    main = getattr(sys.modules.get("__main__"), "__file__", None); main = RUNNING or main
+    if not main or not os.path.isfile(main):
+        return {}
+    here = os.path.dirname(os.path.abspath(main)); own = {os.path.abspath(main)} | {os.path.abspath(f) for f in (getattr(x, "__file__", None) for x in list(sys.modules.values())) if f and os.path.dirname(os.path.abspath(f)) == here}
+    return {os.path.basename(f): sha(f) for f in sorted(own) if f.endswith(".py")}
+
+
+RUNNING = None           # the section this process is running for a try, a map or a release
+
+
 def stop_short(m, stage, out_dir):
     """What Module.export does when AIGINEER_STAGE says preview or check: no release, and nothing that could be taken for one."""
     from . import buildcache as bc
     if stage not in STAGES:
         raise EditError(f"AIGINEER_STAGE={stage}: say {' or '.join(STAGES)}")
     t0 = time.time(); root = os.path.join(out_dir, f"{m.name}.{stage}"); shutil.rmtree(root, ignore_errors=True); os.makedirs(root)
+    spec = the_spec()
+    if FEATURES:
+        open(os.path.join(root, "FEATURES.md"), "w").write(map_text(m, spec))
+    if stage == "map":                                 # the names and numbers only: nothing is compared, checked or drawn
+        json.dump(dict(stage=stage, release=False, module=m.name, features=index(m, spec), quality={"MAP": ["nothing was checked"]}), open(os.path.join(root, "edit.json"), "w"), indent=1, default=str)
+        m.last_quality, m.last_check_mode = {"MAP": ["nothing was checked"]}, stage
+        return root, m.mass_report(), [], []
     c = getattr(m, "change_asked", None); moved = moved_parts(m, os.environ.get("AIGINEER_RELEASED", out_dir)); r, bad = None, []
     if c is not None:
         r, bad = contract(m, os.environ.get("AIGINEER_RELEASED", out_dir))
@@ -601,9 +667,6 @@ def stop_short(m, stage, out_dir):
     if stage == "check":
         chk, qual, _ = m.check_changed(detail=True)
     t1 = time.time()
-    spec = next((object.__getattribute__(v, "_obj") for f in FEATURES.values() for v in f["fn"].__globals__.values() if isinstance(v, bc._Tracked)), None)
-    if FEATURES:
-        open(os.path.join(root, "FEATURES.md"), "w").write(map_text(m, spec))
     try:
         if r and r["removed"] is not None:
             picture(r, os.path.join(root, "change.png"), f"{m.name} {c['part']}: {c.get('asked', '')} ({stage.upper()}, not a release)")
@@ -655,52 +718,146 @@ def copy_for_try(section, spec_name="spec.py"):
     return here, work
 
 
-def try_patch(section, patch, check=False, spec_name="spec.py", every=False):
-    """Draw the patched design in a copy and compare it. -> (exit code of the build, its folder of results, the patch with what it rests on)"""
-    from .buildcache import CACHE_DIR
+def run_section(path, **env):
+    """Run a section in this process, as if it were started by itself: loading the CAD kernel takes longer than a small edit does, so it is loaded once.
+    One process runs one section."""
+    import runpy
+    import aigineer.edit as E
+    from . import buildcache as bc
+    bc.CACHE_DIR = os.path.abspath(bc.CACHE_DIR); E.RUNNING = path
+    for k, v in dict(env, AIGINEER_LIB=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), AIGINEER_CACHE=bc.CACHE_DIR).items():
+        os.environ[k] = v
+    os.environ.pop("AIGINEER_RESULT_ID", None); argv, sys.argv = sys.argv, [path]; sys.dont_write_bytecode = True
+    here = os.path.dirname(os.path.abspath(path)); mine = {x[:-3] for x in os.listdir(here) if x.endswith(".py")}; sys.path.insert(0, here)
+    for x in mine:
+        sys.modules.pop(x, None)
+    try:
+        runpy.run_path(path, run_name="__main__")
+        for x in mine:                                 # a build that read somebody else's copy of the SPEC would show the old value and look fine
+            f = getattr(sys.modules.get(x), "__file__", None)
+            if f and os.path.realpath(os.path.dirname(f)) != os.path.realpath(here):
+                raise EditError(f"the build used {f}, not the {x}.py beside the section")
+    except SystemExit as e:
+        if e.code:
+            raise EditError(f"the build stopped (exit {e.code})")
+    except EditError:
+        raise
+    except Exception as e:
+        import traceback
+        at = [f for f in traceback.extract_tb(e.__traceback__) if os.path.dirname(os.path.abspath(f.filename)) == os.path.dirname(os.path.abspath(path))]
+        raise EditError(f"the build stopped: {type(e).__name__}: {str(e)[:600]}" + (f" ({os.path.basename(at[-1].filename)}:{at[-1].lineno})" if at else "")) from e
+    finally:
+        sys.argv = argv
+
+
+def staged(section, stage, patch=None, spec_name="spec.py", own=False):
+    """Draw the section in a copy, with the patch if there is one -> (edit.json, its folder)"""
     here, work = copy_for_try(section, spec_name)
-    write(patch, os.path.join(work, spec_name), _load(os.path.join(here, spec_name)))
-    lib = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    env = dict(os.environ, AIGINEER_STAGE="check" if check else "preview", AIGINEER_CACHE=os.path.abspath(CACHE_DIR), AIGINEER_RELEASED=os.path.join(here, "out"), AIGINEER_LIB=lib)
-    env.pop("AIGINEER_RESULT_ID", None)
-    o = subprocess.run([sys.executable, os.path.join(work, os.path.basename(section))], env=env)
+    if patch:
+        write(patch, os.path.join(work, spec_name), _load(os.path.join(here, spec_name)), own)
+    run_section(os.path.join(work, os.path.basename(section)), AIGINEER_STAGE=stage, AIGINEER_RELEASED=os.path.join(here, "out"))
     got = [os.path.join(d, "edit.json") for d, _, fs in os.walk(os.path.join(work, "out")) if "edit.json" in fs]
-    if o.returncode or not got:
-        raise EditError(f"the patched build stopped (exit {o.returncode}). The accepted design is as it was")
-    d = json.load(open(got[0])); ix = d["features"]
-    reach = sorted({p for s in patch["set"] for p in d["drives"].get(s["at"], [])})
+    if not got:
+        raise EditError("the build wrote nothing. The accepted design is as it was")
+    return json.load(open(got[0])), os.path.dirname(got[0])
+
+
+def _rests(patch, ix):
+    sets = {s["at"] for s in patch["set"]}; plain = lambda v: isinstance(v, (int, float, str, bool, list))
+    return {p: v for f in ix.values() if sets & set(f["reads"]) for p, v in f["reads"].items() if p not in sets and plain(v)}
+
+
+def try_patch(section, patch, check=False, spec_name="spec.py", every=False, own=False):
+    """Draw the patched design in a copy and compare it. -> (its results, their folder, the patch with what it rests on)"""
+    here = os.path.dirname(os.path.abspath(section)); d, root = staged(section, "check" if check else "preview", patch, spec_name, own)
+    one_part(sorted({p for s in patch["set"] for p in d["drives"].get(s["at"]) or d["moved_parts"] or []}), patch, every)
+    patch = {**patch, "rests_on": _rests(patch, d["features"])}
+    json.dump(patch, open(os.path.join(here, ".try", "patch.json"), "w"), indent=1)
+    return d, root, patch
+
+
+def one_part(reach, patch, every):
     if len(reach) > 1 and not every:
         raise EditError(f"{', '.join(s['at'] for s in patch['set'])} shapes {', '.join(reach)}: say --all if every one is meant, or give the one a number of its own")
-    sets = {s["at"] for s in patch["set"]}; plain = lambda v: isinstance(v, (int, float, str, bool, list))
-    patch = {**patch, "rests_on": {p: v for f in ix.values() if sets & set(f["reads"]) for p, v in f["reads"].items() if p not in sets and plain(v)}}
-    json.dump(patch, open(os.path.join(here, ".try", "patch.json"), "w"), indent=1)
-    return d, os.path.dirname(got[0]), patch
+
+
+def release_patch(section, patch, spec_name="spec.py", every=False, own=False):
+    """Put the patch in the SPEC and make the full release from it. If the release isn't made, for any reason, the SPEC goes back as it was."""
+    import aigineer.edit as E
+    here = os.path.dirname(os.path.abspath(section)); sp = os.path.join(here, spec_name); was = open(sp, "rb").read(); os.makedirs(os.path.join(here, ".try"), exist_ok=True)
+    open(os.path.join(here, ".try", "spec.before"), "wb").write(was)
+    write(patch, sp, _load(sp), own); mine = open(sp, "rb").read(); E.PATCHING = dict(patch=patch, every=every, done=False); os.environ.pop("AIGINEER_STAGE", None)
+    try:
+        run_section(os.path.abspath(section))
+        if not E.PATCHING["done"]:
+            raise EditError("the section made no release")
+        json.dump({**patch, "rests_on": E.PATCHING["rests_on"]}, open(os.path.join(here, ".try", "patch.json"), "w"), indent=1)
+    except BaseException:
+        if not E.PATCHING["done"]:
+            if open(sp, "rb").read() == mine:
+                open(sp, "wb").write(was)
+            else:
+                print(f"{spec_name} was edited by somebody else meanwhile, so it was left alone. What it was before is .try/spec.before")
+        raise
+    finally:
+        E.PATCHING = None
+
+
+def before_publish(m, released):
+    """Module.export asks this once everything is drawn: does the number that was changed shape only what was meant?"""
+    if PATCHING:
+        p = PATCHING["patch"]; ix = index(m, the_spec()) if FEATURES else {}
+        one_part(sorted({x for s in p["set"] for x in drives(m, s["at"]) or drives(m, s["at"].rpartition(".")[0])} or set(moved_parts(m, released) or [])), p, PATCHING["every"])
+        for s in p["set"]:
+            also = [k for k, f in ix.items() if s["at"] in f["reads"]]
+            print(f"{s['at']}: {s['was']} -> {s['to']} {s['unit']}" + (f", read by {', '.join(also)}" if also else ""))
+        PATCHING["rests_on"] = _rests(p, ix)
 
 
 def main(a=None):
-    P = argparse.ArgumentParser(prog="python3 -m aigineer.edit"); P.add_argument("do", choices=("map", "try", "accept", "undo", "compare")); P.add_argument("section"); P.add_argument("patch", nargs="?")
+    P = argparse.ArgumentParser(prog="python3 -m aigineer.edit"); P.add_argument("do", choices=("release", "map", "try", "accept", "undo", "compare")); P.add_argument("section"); P.add_argument("patch", nargs="?")
     P.add_argument("--set", action="append", default=[]); P.add_argument("--check", action="store_true"); P.add_argument("--all", action="store_true"); P.add_argument("--by", default=""); P.add_argument("--spec", default="spec.py")
-    o = P.parse_args(a); t0 = time.time(); sp = os.path.join(os.path.dirname(os.path.abspath(o.section)), o.spec)
+    o = P.parse_args(a); t0 = time.time(); here = os.path.dirname(os.path.abspath(o.section)); sp = os.path.join(here, o.spec)
     try:
         if o.do == "compare":                          # two STEP files in one frame: a part too big for the automatic look, or one somebody changed elsewhere
             r = compare(accepted(o.section), accepted(o.patch or "")); r["problems"] = [x for x in r["problems"] if "agreed" not in x]; print(change_text(r, os.path.basename(o.patch)))
             print("\n".join(_few([f"  {w} {q.volume:.3g} at {_at(q)}" for w, b in (("taken", r["cut"]), ("added", r["add"])) for q in b], 20)) or "  the same solid"); return 1 if r["problems"] else 0
         if o.do == "map":
-            here, work = copy_for_try(o.section, o.spec); from .buildcache import CACHE_DIR
-            env = dict(os.environ, AIGINEER_STAGE="preview", AIGINEER_CACHE=os.path.abspath(CACHE_DIR), AIGINEER_RELEASED=os.path.join(here, "out"), AIGINEER_LIB=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            r = subprocess.run([sys.executable, os.path.join(work, os.path.basename(o.section))], env=env, stdout=subprocess.DEVNULL)
-            f = [os.path.join(d, "FEATURES.md") for d, _, fs in os.walk(work) if "FEATURES.md" in fs]
-            print(open(f[0]).read() if not r.returncode and f else "no feature is named in this section, or its build stopped"); return r.returncode
-        p = json.load(open(o.patch)) if o.patch else make_patch(dict(s.split("=", 1) for s in o.set), _load(sp), o.by)
+            print(map_now(o.section, o.spec)); return 0
+        p = json.load(open(o.patch)) if o.patch else make_patch(dict(re.split(r"(?<=[^=])=", s, maxsplit=1) for s in o.set), _load(sp), o.by)
+        own = not o.patch or os.path.dirname(os.path.abspath(o.patch)) == os.path.join(here, ".try")      # made here, not sent by somebody
+        for s in p.get("set", []) if own else []:
+            if s["at"] not in (getattr(_load(sp), "EDIT", None) or {}):
+                print(f"{s['at']} has no limits in the SPEC's EDIT table: nothing here knows how far it may go")
         if o.do == "try":
-            d, root, p = try_patch(o.section, p, o.check, o.spec, o.all)
+            d, root, p = try_patch(o.section, p, o.check, o.spec, o.all, own)
             print(f"{d['stage'].upper()} in {time.time() - t0:.1f} s. Pictures and edit.json: {root}. Nothing outside .try has changed; the patch is .try/patch.json")
             return 1 if d["not_agreed"] else 0
-        write(flip(p) if o.do == "undo" else p, sp, _load(sp))
+        if o.do == "release":
+            release_patch(o.section, p, o.spec, o.all, own)
+            print(f"RELEASED in {time.time() - t0:.1f} s; {o.spec} has the new value. `undo {o.section} {os.path.relpath(os.path.join(here, '.try', 'patch.json'))}` puts the old one back"); return 0
+        write(flip(p) if o.do == "undo" else p, sp, _load(sp), own)
         print(f"{o.do}: " + ", ".join(f"{s['at']} = {s['was'] if o.do == 'undo' else s['to']}" for s in p["set"]) + f" in {o.spec}. Export when you want a release")
         return 0
     except (EditError, OSError, ValueError) as e:
         print("STOPPED:", e); return 2
+
+
+def map_now(section, spec_name="spec.py"):
+    """The map from the last release if every source file is still the one it was made from, else a new one"""
+    from .parts import _lib_version
+    from .release import sha
+    here = os.path.dirname(os.path.abspath(section)); out = os.path.join(here, "out")
+    for n in sorted(os.listdir(out)) if os.path.isdir(out) else []:
+        f = os.path.join(out, n, "FEATURES.md")
+        try:
+            man = json.load(open(os.path.join(out, n, "manifest.json"))); src = man["source"]
+        except (OSError, ValueError, KeyError):
+            continue
+        if os.path.isfile(f) and os.path.basename(section) in src and man["lib"] == _lib_version() and all(os.path.isfile(os.path.join(here, k)) and sha(os.path.join(here, k)) == v for k, v in src.items()):
+            return open(f).read()
+    d, root = staged(section, "map", None, spec_name); f = os.path.join(root, "FEATURES.md")
+    return open(f).read() if os.path.isfile(f) else "no feature is named in this section"
 
 
 if __name__ == "__main__":
