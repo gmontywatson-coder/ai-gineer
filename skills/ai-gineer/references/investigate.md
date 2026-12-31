@@ -1,7 +1,8 @@
 # Find it before you ask, and validate the constraint
 
-Read this during intake and again at stage 4 in `references/decisions.md`. The user already connected
-Drive, Slack, and the rest of their accounts to Claude. An answer that is in there is not a question.
+Read this during intake and again at stage 4 in `references/decisions.md`. The user may have connected
+Drive, Slack, and other accounts to Claude. Ask once, at the start, whether you may look in them for this design, and
+name them. After a yes, an answer that is in there is not a question. After a no, leave them closed and ask instead.
 A design principle that is not in this plugin is not an excuse to invent one.
 
 ## Where an answer comes from
@@ -12,8 +13,8 @@ Stop at the first place that actually settles it. Say what you opened.
 2. The module folder: INTAKE, SPEC, NOTES, STEPs.
 3. The project you were given: its SPEC, its CONSTRAINTS.md, its STEPs. No other project's files, and nothing
    from a personal note. This plugin does not store those.
-4. Connected accounts that this session can really search: Drive, Slack, mail, and whatever else is
-   connected. Search the module name, the part, and the decision. Quote the file or the message and the
+4. Connected accounts that the user said yes to and this session can really search: Drive, Slack, mail, and whatever
+   else is connected. Search the module name, the part, and the decision. Quote the file or the message and the
    date. Do not ask them to paste a doc you can open.
 5. `references/knowledge/INDEX.md`, when you need a number or a process rule that is already collected.
 6. The public web, when the design needs a principle this plugin does not have. Read the source. Keep

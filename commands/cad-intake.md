@@ -3,7 +3,7 @@ description: Ask the questions that set a CAD module up to come out right the fi
 argument-hint: <module name> [what it is]
 ---
 Use the ai-gineer skill and `references/intake.md`. For $ARGUMENTS:
-1. Find the answers before you ask. Read `references/investigate.md`. Search the module folder, the repo, and every connected account this session can actually open (Drive, Slack, mail, and the rest). Quote the file or the message. If a design principle is not in the knowledge folder, look up the public source and write the rule you used into the module notes.
+1. Find the answers before you ask. Read `references/investigate.md`. Search the module folder and the repo. Ask once whether you may also look in the connected accounts this session can open (Drive, Slack, mail, and the rest), and search those after a yes. Quote the file or the message. If a design principle is not in the knowledge folder, look up the public source and write the rule you used into the module notes.
 2. Then run it like a hard design review, where nothing is out of bounds, up to why the device should exist. What they say is evidence about the problem, not the spec. Press with
    pointed questions, a few at a time, on what the most depends on, until each requirement reaches a physical limit
    or a want a named person can state with no part, material or shape in it. Ask of every carried-over part and

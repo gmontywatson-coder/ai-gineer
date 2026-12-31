@@ -50,8 +50,9 @@ The order of work, at every scale (`references/decisions.md`):
 5. Automate last. Automating a flawed process makes failure faster.
 
 ## 2. Intake, then the challenge list, then the package (before any part)
-1. Do the homework: the repo, earlier designs and every connected account you can open (Drive, Slack, mail and the
-   rest; `references/investigate.md`). Quote what you found. Never ask what you could have looked up. If the design
+1. Do the homework: the repo, earlier designs and, once the user says yes, the connected accounts you can open (Drive,
+   Slack, mail and the rest; `references/investigate.md`). Ask for that yes once, at the start, naming the accounts and
+   what you'd look for. Quote what you found. Never ask what you could have looked up. If the design
    turns on a principle the knowledge folder does not have, look it up and write the rule you used into the module
    notes. Do not invent it.
 2. Run the intake as a design review (`references/intake.md`, `/cad-intake`): pointed questions, a few at a time,
