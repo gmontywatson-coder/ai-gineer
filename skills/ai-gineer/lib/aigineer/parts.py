@@ -147,6 +147,9 @@ class Module:
             probs = [x for x in probs if not x.startswith(REVIEW)]
             if rev:
                 self.review[p.pn] = rev
+            if probs and (getattr(self, "change_asked", None) or {}).get("part") == p.pn:
+                from .edit import already
+                probs = already(self, p, probs)
             if probs:
                 out[p.pn] = probs
         for pn, feats in getattr(self, "inherit", {}).items():
@@ -321,6 +324,21 @@ class Module:
         if deleted is not None:
             self.deleted_log = dict(deleted)     # SPEC DELETED (step 2)
 
+    def change(self, c, here="."):
+        """What this revision may change in one accepted part, from the SPEC's CHANGE (edit.py): the part it starts from, the zones where
+        material may go or come, and where the skin may be broken. Everything else has to be as it was, or the gate fails."""
+        from .buildcache import _Tracked
+        plain = lambda x: plain(object.__getattribute__(x, "_obj")) if isinstance(x, _Tracked) else {k: plain(v) for k, v in x.items()} if isinstance(x, dict) else x
+        self.change_asked, self.change_here, self._change = plain(c), here, None
+
+    def change_result(self):
+        """The comparison with the accepted part, made once for each part, contract and accepted file (edit.compare)."""
+        from . import edit
+        k = edit.contract_key(self, self.change_asked, self.change_here)
+        if not self._change or self._change[0] != k:
+            self._change = (k, edit.run_change(self, self.change_asked, self.change_here))
+        return self._change[1]
+
     def trace(self, fid, pns, how):
         """Say which parts deliver a SPEC function and how, in plain words. Printed in the report."""
         self.traces = getattr(self, "traces", {}); self.traces[fid] = (list(pns), how)
@@ -387,6 +405,11 @@ class Module:
                     f"{hit[1][2]:.2f}) {('- ' + why) if why else ''}")
             self.removal_ok = getattr(self, "removal_ok", {}); self.removal_ok[name] = \
                 not hit and bool(moving) and all(pn in have for pn in moving)
+        if getattr(self, "change_asked", None):
+            d = self.change_result()
+            if d["problems"]:
+                out.setdefault("CHANGE", []).extend(d["problems"])
+            self.review = getattr(self, "review", {}); self.review["CHANGE"] = [x for x in d["notes"] if x.startswith("PRINT")] or ["compared with the accepted part"]
         for name, body, holes, me, ref in getattr(self, "interfaces", []):
             if not any(p.pn == body for p in self.parts):
                 out.setdefault("INTERFACE", []).append(f"{name}: body {body} missing"); continue
@@ -861,7 +884,11 @@ class Module:
         STEP files carry true size: model numbers are inches, export converts (file unit mm).
         All of it is built and checked beside the last release and takes its place at the end (release.py): an export that
         stops, or a STEP file that doesn't read back as its part, leaves the last release as it was. Problems found by the
-        checks don't stop an export: they are in check.json and report.md, as always."""
+        checks don't stop an export: they are in check.json and report.md, as always. One kind does: a CHANGE that isn't kept to, or
+        couldn't be compared, is a change nobody agreed to, and it never takes an accepted release's place (edit.py)."""
+        if os.environ.get("AIGINEER_STAGE"):          # a preview or a check of one edit: it never touches the release
+            from . import edit
+            return edit.stop_short(self, os.environ["AIGINEER_STAGE"], out_dir)
         final = os.path.join(out_dir, self.name)
         if not self.parts:
             raise ValueError(f"{self.name}: no parts to export")
@@ -879,20 +906,35 @@ class Module:
         perf.CLOCK.clear()
         os.makedirs(out_dir, exist_ok=True)
         root = release.stage(final)               # everything goes here first; the release before this one stays as it is
+        self.outside = release.outside_edits(final)   # a STEP somebody changed by hand since: kept beside the release, and said
+        self.since = {}
         try:
             with perf.timed("draw fine detail"):
                 self.realize()                    # every export carries the real detail, and its full check sees it
+            from . import edit
+            edit.before_publish(self, out_dir)
+            if getattr(self, "change_asked", None):   # first, because the full check can be long
+                bad = edit.contract(self, out_dir)[1]
+                if bad:
+                    raise release.ReleaseError("not published, the last release stands: " + "; ".join(bad[:4]) + (f"; and {len(bad) - 4} more" if len(bad) > 4 else "")
+                                               + ". Look at it with AIGINEER_STAGE=preview")
             with self._steady("export"):
                 mr, chk, qual, changed = self._export_to(root, final, simple, previews)
             with perf.timed("verify and publish"):
                 release.publish(root, final)
+            for w in self.outside:
+                print("OUTSIDE EDIT:", w)
+            if edit.PATCHING:
+                edit.PATCHING["done"] = True
+            print("Since the last release, " + edit.since_text(self.since))
+            print("The full check: " + edit.flags_text(self.flags))
         finally:
             shutil.rmtree(root, ignore_errors=True)
         self.last_check_mode, self.last_quality = "full", qual
         return final, mr, chk, changed
 
     def _export_to(self, root, final, simple, previews):
-        from . import perf, release
+        from . import edit, perf, release
         ts = "2000-01-01T00:00:00"
         manifest, prior, files = {}, {}, []
         self._steps_written, self._stand_ins = 0, []
@@ -915,7 +957,7 @@ class Module:
                 with perf.timed("write part STEPs"):
                     export_step(_copy_of(p.shape), path, unit=Unit.IN, timestamp=ts)      # the kernel's STEP writer adds to what it writes
                 self._steps_written += 1
-            manifest[p.full_name] = dict(file=rel, sha1=h)
+            manifest[p.full_name] = dict(file=rel, sha1=h, how=edit.made(p))
             files.append((p.pn, rel, [n]))
         self.no_blank = {}
         for p in self.parts:                      # bent sheet parts: the flat blank the shop cuts, and a picture of it
@@ -1003,6 +1045,30 @@ class Module:
             _put_json(cp, dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]))
         except Exception:
             pass
+        if getattr(self, "outside", None):
+            self.review["OUTSIDE EDITS"] = list(self.outside)
+        with perf.timed("compare with the last release"):
+            self.since = edit.since(self, final, keep=final + ".before"); self.flags = edit.flags_since(final, qual, chk)
+        if edit.FEATURES:
+            open(os.path.join(root, "FEATURES.md"), "w").write(edit.map_text(self, edit.the_spec()))
+        c, d = (self.change_asked, self.change_result()) if getattr(self, "change_asked", None) else (None, None); L, show = [], None
+        if self.since:
+            L = ["# Since the last release", "", "```", edit.since_text(self.since), "```", ""]
+            show = next(((k, v, "since the last release") for k, v in (self.since or {}).items() if not isinstance(v, str) and v["removed"] is not None), None)
+        elif self.since == {}:                     # the same design again (a note, a comment): what the last release changed is still what there is to say
+            for n in ("CHANGE.md", "change.png"):
+                if os.path.isfile(os.path.join(final, n)) and not c:
+                    shutil.copy2(os.path.join(final, n), os.path.join(root, n))
+        if c and d["removed"] is not None:
+            L += [f"# {c.get('asked', 'change')}", "", f"From {(c.get('base') or {}).get('file', 'the accepted part') if isinstance(c.get('base'), dict) else 'the accepted part'}. Agreed by: {c.get('by', 'nobody named')}", "", "```", edit.change_text(d, c["part"]), "```", ""]
+            show = show or (c["part"], d, c.get("asked", ""))
+        if L:
+            open(os.path.join(root, "CHANGE.md"), "w").write("\n".join(L))
+        if show:
+            try:
+                edit.picture(show[1], os.path.join(root, "change.png"), f"{self.name} {show[0]}: {show[2]}")
+            except Exception as e:  # a picture is a convenience
+                print("change picture skipped:", e)
         result = dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {}))
         if os.getenv("AIGINEER_RESULT_ID"):
             result["job_id"] = os.environ["AIGINEER_RESULT_ID"]
@@ -1033,7 +1099,7 @@ class Module:
         except Exception as e:                    # a report about speed never stops an export
             print("performance report skipped:", e)
         # last: what this release holds, file by file. release.verify() checks a folder against it, now and any time later
-        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), profile=profiles.stamp(), parts=manifest, changed_since_last=changed,
+        _put_json(os.path.join(root, "manifest.json"), dict(module=self.name, lib=_lib_version(), profile=profiles.stamp(), source=edit.source(), parts=manifest, changed_since_last=changed,
                                                             removed_since_last=removed, files=release.listing(root)))
         return mr, chk, qual, changed
 

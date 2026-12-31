@@ -64,6 +64,8 @@ Ask in plain words, or start with a command:
   meshes and against the hand calculation.
 - **Can it be made?** Design-for-manufacture checks for machining, 3D printing, sheet metal, plate, die casting and
   injection molding: tool radii, draft, wall thickness, undercuts, hole rules and flat patterns.
+- **Edits that stay put.** Ask for one change to a part you've accepted and the rest stays as it is: old and new solids are compared, and
+  anything that moved outside what you agreed to stops the release. Every export says what differs from the last one, and where.
 - **Files for the shop.** Named STEP files, a BOM, mass and center of gravity, one-page drawings with the tolerances that
   matter, and a list of what changed since last time.
 
@@ -137,9 +139,11 @@ used. Any other CAD program can open the same STEP files.
 Questions, bugs or a security concern: open an issue at https://github.com/gmontywatson-coder/ai-gineer/issues
 
 ## For contributors
+- `skills/edit-part/SKILL.md` is a short one for changing one thing in a part that already exists.
 - `skills/ai-gineer/SKILL.md` is the workflow, `references/` holds the design and process knowledge it loads on demand, and
   `lib/aigineer/` is the Python library.
 - `examples/planetary_gearbox/` is the gearbox above, with everything it was built from.
+- `examples/local_edit/` adds two pockets to an accepted part (`python3 -m aigineer.edit release` changes one number and makes the release).
 - `examples/checks/run.py` works through the stress, stack-up, joint, bearing, drawing and sheet-metal checks.
 - `qualification/` is the test suite. Run
   `python3 qualification/run.py --lib skills/ai-gineer/lib` before you change a check.

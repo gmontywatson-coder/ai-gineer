@@ -2,5 +2,8 @@ __pycache__/
 *.pyc
 scratch_*/
 examples/*/out/
+.try/
+*.outside/
+*.before/
 .aigineer_cache/
 examples/*/drawings/

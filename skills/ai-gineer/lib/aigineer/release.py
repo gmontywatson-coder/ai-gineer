@@ -30,7 +30,7 @@ def sha(path):
 def _names(name):
     """files an export writes at the top of a release, by this version of the library or an earlier one"""
     return {f"{name}_full.step", f"{name}_simple.step", f"{name}_iso.png", f"{name}_top.png", "BOM.csv", "check.json", "report.md",
-            "DRAWINGS.md", "DEPENDS.md", "check.previous.json", "report.previous.md", *UNLISTED}
+            "DRAWINGS.md", "DEPENDS.md", "CHANGE.md", "change.png", "FEATURES.md", "check.previous.json", "report.previous.md", *UNLISTED}
 
 
 def _beside(root, what):
@@ -65,6 +65,26 @@ def unchanged(root, manifest, rel):
     """the released file's path if it still has the bytes it was released with, else None"""
     want = (manifest.get("files") or {}).get(rel, {}).get("sha256"); p = os.path.join(root, rel)
     return p if want and os.path.isfile(p) and sha(p) == want else None
+
+
+def outside_edits(root):
+    """STEP files of the last release whose bytes are no longer the released ones: somebody worked on them outside this build. Each is copied to
+    <module>.outside/ before anything is written, never over an earlier copy. -> what was found, in words"""
+    try:
+        files = json.load(open(os.path.join(root, "manifest.json"))).get("files", {})
+    except (OSError, ValueError):
+        return []
+    out = []
+    for rel, r in files.items():
+        p = os.path.join(root, rel)
+        if rel.lower().endswith((".step", ".stp")) and os.path.isfile(p) and sha(p) != r["sha256"]:
+            to = os.path.join(root + ".outside", f"{sha(p)[:8]}_{os.path.basename(rel)}")
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            if not os.path.exists(to):
+                shutil.copy2(p, to)
+            out.append(f"{rel} was changed outside this build since the last release. That version is kept as {os.path.relpath(to, os.path.dirname(root))}; "
+                       "it is not in the new release until somebody puts its change into the source")
+    return out
 
 
 def listing(folder):
