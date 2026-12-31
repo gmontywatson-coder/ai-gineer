@@ -40,8 +40,8 @@ what the lock costs. In this run it couldn't ask, so it listed every change for 
 stack-ups, taking it apart for service, and stress on the housing, carrier and pins. The lowest safety factor is 1.52, on
 tooth contact. **What wasn't:** nobody has built it. Fatigue, heat, noise and efficiency weren't checked, and the motor
 model and turntable load are assumptions. After the run a person spotted a corner in the housing that no normal cutter could
-make, so the housing and the plugin's machining check were both fixed. The [full record](examples/planetary_gearbox/README.md) has the numbers, the
-challenge list and the code.
+make, so the housing and the plugin's machining check were both fixed. The
+[full record](examples/planetary_gearbox/README.md) has the numbers, the challenge list and the code.
 
 ## Try it
 Ask in plain words, or start with a command:
