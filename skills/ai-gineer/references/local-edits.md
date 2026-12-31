@@ -3,10 +3,16 @@
 Read this when a part was accepted and somebody wants something about it different: a new pocket, a depth, less material, a moved hole. The accepted
 part is the starting point. What they didn't mention is right as it is until somebody says otherwise, and that includes how it looks.
 
-## Before the first cut
+## A number changes (a depth, a hole, a wall)
+Change it in `spec.py`, run the section once, and look at `change.png`. The export prints **Since the last release**: what was taken and added, how much and
+where, for every part that differs. If that is what was asked and nothing else, it is done. Write no comparison of your own, and no `CHANGE`. If the number
+is shared and only one place was meant, give that place its own number first. Then say what the change does to whatever it can reach: the wall, the load, the print.
+
+## New geometry on an accepted part
 1. **Say what may change.** Read the SPEC, the accepted STEP and any note about the part. Then write `CHANGE` in the SPEC: the part, what was asked in
    their words, the accepted file and its SHA-256, the zones where material may go or come, where the skin may be broken, and what has to stay (faces that
    touch, bores and their axes, threads, the ribs that carry load). Work these out yourself. Ask only if two readings give a different part.
+   A `CHANGE` left from an earlier round has done its work once that round was accepted: point it at the new file or take it out.
 2. **Doubt the change, not the whole design.** Does the request do what they want it for? Say so if it doesn't. A decision that was already questioned and
    answered isn't opened again for a local edit. No new intake, outside research, second architecture or other builders.
 3. **If it doesn't fit in the zone, stop there.** Show the one conflict with its number ("the wall behind it would be 0.04; 0.09 is the least that holds")
@@ -30,9 +36,8 @@ part is the starting point. What they didn't mention is right as it is until som
     python3 -m aigineer.edit accept sec_x.py .try/patch.json               into spec.py. `undo` takes back that value and nothing else
     python3 sec_x.py                                                       the release, with its full check, once
 
-New geometry has no patch yet: write it, then `AIGINEER_STAGE=preview python3 sec_x.py` (or `check`) draws and compares it the same way.
-`change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. `CHANGE.md` and the gate say what
-was taken and added, apart, and fail on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved.
+The first three are for trying a value before it is kept. New geometry has no patch yet: write it, then `AIGINEER_STAGE=preview python3 sec_x.py` (or `check`) draws and compares it the same way.
+`change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. With a `CHANGE`, the gate fails on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved.
 - A preview is a picture. Its numbers are geometry, not proof, and it is never handed over as a part.
 - A flag marked "the accepted part has this too" is reported and left. Fixing it changes something nobody asked for.
 - Solid volume is not resin. What a print uses also has supports and what stays in the pockets; only the slicer or a scale knows.

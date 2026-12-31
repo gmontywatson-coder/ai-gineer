@@ -95,7 +95,8 @@ as the way to hit a want gets built while the want never gets written down.
   first. If the old code solved something hard, write down what it solved in the ledger and solve it again on
   the new geometry. A change to an accepted part (a pocket, a depth, less material) goes by
   `references/local-edits.md`: what may change is a constraint, everything else stays as accepted, the new feature goes on
-  the finished part, one preview, one check, one release. The checked preview and the release are its two passes. It skips the
+  the finished part, one preview, one check, one release. One changed number needs only the
+  export, which says what differs from the last release. The checked preview and the release are its two passes. It skips the
   intake and research of a new design, never the checks of what the change can reach.
 - Feedback during the build gets the intake's treatment: a fix they propose is a candidate for the goal behind
   it. Name that goal, write it down if it is new, and build whichever way serves it and the other wants best

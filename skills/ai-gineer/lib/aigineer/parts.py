@@ -844,6 +844,7 @@ class Module:
         os.makedirs(out_dir, exist_ok=True)
         root = release.stage(final)               # everything goes here first; the release before this one stays as it is
         self.outside = release.outside_edits(final)   # a STEP somebody changed by hand since: kept beside the release, and said
+        self.since = {}
         try:
             with perf.timed("draw fine detail"):
                 self.realize()                    # every export carries the real detail, and its full check sees it
@@ -853,6 +854,9 @@ class Module:
                 release.publish(root, final)
             for w in self.outside:
                 print("OUTSIDE EDIT:", w)
+            if self.since:
+                from .edit import since_text
+                print("Since the last release, " + since_text(self.since))
         finally:
             shutil.rmtree(root, ignore_errors=True)
         self.last_check_mode, self.last_quality = "full", qual
@@ -972,12 +976,21 @@ class Module:
             pass
         if getattr(self, "outside", None):
             self.review["OUTSIDE EDITS"] = list(self.outside)
-        if getattr(self, "change_asked", None) and self.change_result()["removed"] is not None:
-            from .edit import change_text, picture
-            c, d = self.change_asked, self.change_result()
-            open(os.path.join(root, "CHANGE.md"), "w").write(f"# {c.get('asked', 'change')}\n\nAgreed by: {c.get('by', 'nobody named')}\n\n```\n{change_text(d, c['part'])}\n```\n")
+        from . import edit
+        with perf.timed("compare with the last release"):
+            self.since = edit.since(self, final)
+        c, d = (self.change_asked, self.change_result()) if getattr(self, "change_asked", None) else (None, None); L, show = [], None
+        if self.since:
+            L = ["# Since the last release", "", "```", edit.since_text(self.since), "```", ""]
+            show = next(((k, v, "since the last release") for k, v in self.since.items() if not isinstance(v, str) and v["removed"] is not None), None)
+        if c and d["removed"] is not None:
+            L += [f"# {c.get('asked', 'change')}", "", f"From {(c.get('base') or {}).get('file', 'the accepted part') if isinstance(c.get('base'), dict) else 'the accepted part'}. Agreed by: {c.get('by', 'nobody named')}", "", "```", edit.change_text(d, c["part"]), "```", ""]
+            show = show or (c["part"], d, c.get("asked", ""))
+        if L:
+            open(os.path.join(root, "CHANGE.md"), "w").write("\n".join(L))
+        if show:
             try:
-                picture(d, os.path.join(root, "change.png"), f"{self.name} {c['part']}: {c.get('asked', '')}")
+                edit.picture(show[1], os.path.join(root, "change.png"), f"{self.name} {show[0]}: {show[2]}")
             except Exception as e:  # a picture is a convenience
                 print("change picture skipped:", e)
         result = dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {}))

@@ -444,6 +444,45 @@ def picture(r, path, title="", px=520):
     fig.suptitle(title); fig.savefig(path, bbox_inches="tight"); plt.close(fig)
 
 
+def since(m, final, most=8, faces=500):
+    """Every part that isn't the solid in the last release, compared with it: what was taken and added, and where. Costs nothing when nothing moved.
+    -> {part number: comparison, or why there is none}"""
+    from .parts import _geom_hash, _lib_version
+    from .release import sha
+    try:
+        man = json.load(open(os.path.join(final, "manifest.json"))); was = {k.split(" ")[0]: v for k, v in man["parts"].items()}
+    except (OSError, ValueError, KeyError):
+        return {}
+    out, n = {}, 0
+    for p in m.parts:
+        w = was.pop(p.pn, None)
+        if w is None:
+            out[p.pn] = "new since the last release"; continue
+        if man.get("lib") == _lib_version() and w["sha1"] == _geom_hash(p.shape):
+            continue
+        f = os.path.join(final, w["file"]); n += 1
+        if not os.path.isfile(f) or sha(f) != man["files"].get(w["file"], {}).get("sha256"):
+            out[p.pn] = "changed, and the released STEP isn't there as released to compare it with"
+        elif n > most or len(p.shape.faces()) > faces:
+            out[p.pn] = "changed; not compared (a long list or a detailed part: name it in CHANGE)"
+        else:
+            r = compare(accepted(f), p.shape)
+            if r["removed"] is None or r["cut"] or r["add"]:
+                out[p.pn] = r
+    return {**out, **{k: "gone since the last release" for k in was}}
+
+
+def since_text(d):
+    L = []
+    for pn, r in d.items():
+        if isinstance(r, str) or r["removed"] is None:
+            L.append(f"{pn}: {r if isinstance(r, str) else r['problems'][0]}"); continue
+        L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added")
+        for w, bits in (("taken", r["cut"]), ("added", r["add"])):
+            L += [f"  {w} {q.volume:.3g} at {_at(q)}" for q in bits[:8]] + ([f"  and {len(bits) - 8} more {w}"] if len(bits) > 8 else [])
+    return "\n".join(L) or "no part differs from it"
+
+
 # ---------------- a build that stops short of a release ----------------
 def moved_parts(m, released):
     """part numbers whose geometry differs from the release in this folder, or None if there is no whole release to compare with"""
@@ -468,6 +507,7 @@ def stop_short(m, stage, out_dir):
         extra = [p for p in moved or [] if p != c["part"] and p not in (c.get("also") or ())]
         if extra:
             bad.append(f"{', '.join(extra)} changed too, and the change was to {c['part']}")
+    last = since(m, os.path.join(os.environ.get("AIGINEER_RELEASED", out_dir), m.name)); shown = next(((k, v) for k, v in last.items() if not isinstance(v, str) and v["removed"] is not None), None)
     chk, qual = [dict(kind="PREVIEW: clearance not checked")], {"PREVIEW": ["not checked: this is a drawing to look at"]}
     if stage == "check":
         chk, qual, _ = m.check_changed(detail=True)
@@ -478,6 +518,8 @@ def stop_short(m, stage, out_dir):
     try:
         if r and r["removed"] is not None:
             picture(r, os.path.join(root, "change.png"), f"{m.name} {c['part']}: {c.get('asked', '')} ({stage.upper()}, not a release)")
+        elif shown:
+            picture(shown[1], os.path.join(root, "change.png"), f"{m.name} {shown[0]}: since the last release ({stage.upper()}, not a release)")
         else:
             from .render import render
             render(m, os.path.join(root, "look.png"), only=[p for p in moved or [] if any(q.pn == p for q in m.parts)] or None)
@@ -493,6 +535,8 @@ def stop_short(m, stage, out_dir):
           f"parts that differ from the release: {'no release to compare with' if moved is None else ', '.join(moved) or 'none'}")
     if r:
         print(change_text(r, c["part"]))
+    if last or moved == []:
+        print("Since the last release, " + since_text(last))
     for b in bad[len(r["problems"]) if r else 0:]:
         print("  NOT AGREED:", b)
     m.last_quality, m.last_check_mode = qual, stage

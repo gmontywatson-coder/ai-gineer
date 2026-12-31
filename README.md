@@ -33,7 +33,7 @@ Comments, branches, assemblies and drawings stay in Onshape.
   STEP files kept, and `safe_fillet` that steps a radius down and logs every edge it could not blend.
 - Edits that stay where they were asked for: an accepted part is the starting point, `CHANGE` in the SPEC says where material may go or come, and
   the gate compares old and new solids and fails on anything outside. A one-value change previews in a copy in seconds (`aigineer.edit`), with before,
-  after and what moved in one picture, and `aigineer.handoff` packs a section so another engineer can edit it from a clean folder.
+  after and what moved in one picture, every export says what differs from the last release and where, and `aigineer.handoff` packs a section so another engineer can edit it from a clean folder.
 - Checks that run side by side and are never called clean when one is missing, exact geometry identities behind every saved
   result, a time report beside each export, one-page job summaries instead of log watching, focused SPEC views, and early checks
   against neighbouring sections' published solids (`references/running.md`, `qualification/`).

@@ -228,6 +228,23 @@ class Shared(unittest.TestCase):
             dep = open(os.path.join(t, "out", "a", "DEPENDS.md")).read(); self.assertIn("BORE.left: B-01\n", dep); self.assertIn("BORE.right: B-02\n", dep); self.assertIn("T: B-01, B-02", dep)
 
 
+class SinceTheLastRelease(unittest.TestCase):
+    """every export says what differs from the one before it, with nothing asked for and nothing written down first"""
+    def test_said_and_only_when_it_differs(self):
+        import contextlib, io
+        def go(t, *shapes):
+            m = A.Module("s"); [m.add(A.Part(f"Y-0{i}", "Pad", "AL", "cnc_mill", x, role="structure")) for i, x in enumerate(shapes)]; o = io.StringIO()
+            with contextlib.redirect_stdout(o):
+                m.export(t, previews=False)
+            return o.getvalue()
+        far = lambda: box(10, 11, 0, 1, 0, 1)
+        with tempfile.TemporaryDirectory() as t:
+            self.assertNotIn("Since", go(t, BLOCK(), far())); self.assertNotIn("Since", go(t, BLOCK(), far()))
+            o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1), far()); self.assertIn("Y-00: 0.5 in^3 taken, 0 added", o); self.assertIn("x 1.000 to 2.000", o); self.assertNotIn("Y-01", o)
+            c = open(os.path.join(t, "s", "CHANGE.md")).read(); self.assertIn("0.5 in^3 taken", c); self.assertTrue(os.path.isfile(os.path.join(t, "s", "change.png")))
+            o = go(t, BLOCK() - box(1, 2, 0, 1, 0.5, 1.1)); self.assertIn("Y-01: gone since", o); self.assertNotIn("Y-00", o); self.assertEqual(release.verify(os.path.join(t, "s")), [])
+
+
 class OutsideEdit(unittest.TestCase):
     def test_kept_and_said(self):
         with tempfile.TemporaryDirectory() as t:
