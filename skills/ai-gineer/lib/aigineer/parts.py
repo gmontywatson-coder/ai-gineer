@@ -328,9 +328,9 @@ class Module:
         self.change_asked, self.change_here, self._change = plain(c), here, None
 
     def change_result(self):
-        """The comparison with the accepted part, made once for each shape of the part (edit.compare)."""
+        """The comparison with the accepted part, made once for each part, contract and accepted file (edit.compare)."""
         from . import edit
-        k = _geom_hash(self.get(self.change_asked["part"]).shape)
+        k = edit.contract_key(self, self.change_asked, self.change_here)
         if not self._change or self._change[0] != k:
             self._change = (k, edit.run_change(self, self.change_asked, self.change_here))
         return self._change[1]
@@ -822,7 +822,8 @@ class Module:
         STEP files carry true size: model numbers are inches, export converts (file unit mm).
         All of it is built and checked beside the last release and takes its place at the end (release.py): an export that
         stops, or a STEP file that doesn't read back as its part, leaves the last release as it was. Problems found by the
-        checks don't stop an export: they are in check.json and report.md, as always."""
+        checks don't stop an export: they are in check.json and report.md, as always. One kind does: a CHANGE that isn't kept to, or
+        couldn't be compared, is a change nobody agreed to, and it never takes an accepted release's place (edit.py)."""
         if os.environ.get("AIGINEER_STAGE"):          # a preview or a check of one edit: it never touches the release
             from . import edit
             return edit.stop_short(self, os.environ["AIGINEER_STAGE"], out_dir)
@@ -848,13 +849,19 @@ class Module:
         try:
             with perf.timed("draw fine detail"):
                 self.realize()                    # every export carries the real detail, and its full check sees it
+            if getattr(self, "change_asked", None):   # first, because the full check can be long
+                from . import edit
+                bad = edit.contract(self, out_dir)[1]
+                if bad:
+                    raise release.ReleaseError("not published, the last release stands: " + "; ".join(bad[:4]) + (f"; and {len(bad) - 4} more" if len(bad) > 4 else "")
+                                               + ". Look at it with AIGINEER_STAGE=preview")
             with self._steady("export"):
                 mr, chk, qual, changed = self._export_to(root, final, simple, previews)
             with perf.timed("verify and publish"):
                 release.publish(root, final)
             for w in self.outside:
                 print("OUTSIDE EDIT:", w)
-            if self.since:
+            if self.since or self.since is None:
                 from .edit import since_text
                 print("Since the last release, " + since_text(self.since))
         finally:
@@ -982,7 +989,7 @@ class Module:
         c, d = (self.change_asked, self.change_result()) if getattr(self, "change_asked", None) else (None, None); L, show = [], None
         if self.since:
             L = ["# Since the last release", "", "```", edit.since_text(self.since), "```", ""]
-            show = next(((k, v, "since the last release") for k, v in self.since.items() if not isinstance(v, str) and v["removed"] is not None), None)
+            show = next(((k, v, "since the last release") for k, v in (self.since or {}).items() if not isinstance(v, str) and v["removed"] is not None), None)
         if c and d["removed"] is not None:
             L += [f"# {c.get('asked', 'change')}", "", f"From {(c.get('base') or {}).get('file', 'the accepted part') if isinstance(c.get('base'), dict) else 'the accepted part'}. Agreed by: {c.get('by', 'nobody named')}", "", "```", edit.change_text(d, c["part"]), "```", ""]
             show = show or (c["part"], d, c.get("asked", ""))

@@ -20,6 +20,7 @@ On the command line, from the folder you always run in:
     python3 -m aigineer.edit try sec_x.py --set RELIEF.left.depth=2mm             a preview in a copy. --check adds the working check
     python3 -m aigineer.edit accept sec_x.py .try/patch.json                      write the same patch to the real spec.py
     python3 -m aigineer.edit undo sec_x.py .try/patch.json                        take back that value and no other
+    python3 -m aigineer.edit compare old.step new.step                            what was taken and added between two files
 
 PREVIEW: drawn and compared, nothing checked. CHECKED: the working check as well (check_changed). Only m.export() makes a release."""
 import argparse, ast, hashlib, io, json, math, os, re, shutil, subprocess, sys, time, tokenize
@@ -398,25 +399,50 @@ def run_change(m, c, here="."):
     return r
 
 
+def contract_key(m, c, here="."):
+    """Everything the comparison rests on: both solids, the zones, the accepted file's bytes, how it is printed. Any of them changes, and it is made again."""
+    from .parts import _geom_hash
+    from .release import sha
+    p = m.get(c["part"]); b = c.get("base")
+    said = lambda x: _geom_hash(x) if hasattr(x, "wrapped") else {str(k): said(v) for k, v in x.items()} if isinstance(x, dict) else [said(v) for v in x] if isinstance(x, (list, tuple)) else x
+    f = os.path.join(here, b["file"]) if isinstance(b, dict) and b.get("file") else ""
+    return repr((_geom_hash(p.shape), said(c), sha(f) if os.path.isfile(f) else "", tuple(p.build or ()), p.process))
+
+
+def contract(m, released):
+    """The CHANGE as a whole -> (comparison, everything that breaks it). released: the folder of the last release, to see which other parts moved."""
+    c = m.change_asked; r = m.change_result(); extra = [p for p in moved_parts(m, released) or [] if p != c["part"] and p not in (c.get("also") or ())]
+    return r, r["problems"] + ([f"{', '.join(extra)} changed since the last release too, and the change was to {c['part']} (also=[...] names others that were agreed)"] if extra else [])
+
+
 HAD = "the accepted part has this too, so it is not this change's to fix without asking: "
 
 
 def already(m, p, probs):
-    """Which of the part's problems were there before. Each still counts and still shows. It is marked, because a gate that asks for every raw corner
-    to be broken would otherwise have the outside of an accepted part redrawn for a change to its inside."""
+    """Which of the part's problems were there before. Each still counts and still shows. The ones about how it looks are marked, because a gate that asks
+    for every raw corner to be broken would otherwise have the outside of an accepted part redrawn for a change to its inside. A wall, a load or a
+    process finding is never waved on: it gets what the accepted part had beside it, better or worse."""
     import copy
     r = m.change_result()
     if r.get("old") is None:
         return probs
     if "had" not in r:
-        from .quality import REVIEW, part_issues
-        q = copy.copy(p); q.shape = r["old"]; r["had"] = [x for x in part_issues(q) if not x.startswith(REVIEW)]
-    head = lambda x: re.split(r"[(:\d]", x)[0].strip(); num = lambda x: [float(v) for v in re.findall(r"\d+\.?\d*", x.split(":")[0])]; out = []
+        from .quality import REVIEW, form_issues, part_issues
+        q = copy.copy(p); q.shape = r["old"]; r["had"] = [x for x in part_issues(q) if not x.startswith(REVIEW)]; r["looks"] = {_head(x) for x in form_issues(q)} | {"faceted curve"}
+    out = []
     for x in probs:
-        o = next((h for h in r["had"] if head(h) == head(x)), None)
-        more = o is not None and o != x and any(a > b for a, b in zip(num(x), num(o)))
-        out.append(x if o is None else (f"{x} [the accepted part: {o.split(':')[0]}]" if more else HAD + x))
+        o = next((h for h in r["had"] if _head(h) == _head(x)), None)
+        out.append(x if o is None or (o == x and _head(x) not in r["looks"]) else HAD + x if o == x else f"{x} [the accepted part: {o.split(':')[0]}]")
     return out
+
+
+def _head(x):
+    """a finding without its numbers"""
+    return re.sub(r"[\d.]+", "#", re.split(r"[(:]", x)[0]).strip()
+
+
+def _few(L, n=8):
+    return L[:n] + ([f"  and {len(L) - n} more like these (edit.json has them all)"] if len(L) > n else [])
 
 
 def change_text(r, name=""):
@@ -426,7 +452,7 @@ def change_text(r, name=""):
     else:
         L = [f"{name}: {r['removed']:.4f} in^3 taken ({r['removed'] * ml:.2f} mL), {r['added']:.4f} added ({r['added'] * ml:.2f} mL), "
              f"{r['old'].volume * ml:.2f} -> {r['new'].volume * ml:.2f} mL of solid"]
-    L += [f"  NOT AGREED: {x}" for x in r["problems"]] + [f"  opens the skin at {w}: {a} sq in" for w, a in r["opened"]] + [f"  {x}" for x in r["notes"]]
+    L += _few([f"  NOT AGREED: {x}" for x in r["problems"]]) + _few([f"  opens the skin at {w}: {a} sq in" for w, a in r["opened"]]) + [f"  {x}" for x in r["notes"]]
     return "\n".join(L)
 
 
@@ -495,25 +521,30 @@ def picture(r, path, title="", px=520):
 
 def since(m, final, most=8, faces=500):
     """Every part that isn't the solid in the last release, compared with it: what was taken and added, and where. Costs nothing when nothing moved.
-    -> {part number: comparison, or why there is none}"""
+    It is for reading. It permits nothing and refuses nothing: that is CHANGE, which has no limit on size.
+    -> {part number: comparison, or why there is none}, or None when there is no earlier release"""
     from .parts import _geom_hash, _lib_version
     from .release import sha
+    if not os.path.isfile(os.path.join(final, "manifest.json")):
+        return None
     try:
         man = json.load(open(os.path.join(final, "manifest.json"))); was = {k.split(" ")[0]: v for k, v in man["parts"].items()}
-    except (OSError, ValueError, KeyError):
-        return {}
+    except (OSError, ValueError, KeyError) as e:
+        return {"the last release": f"can't be read ({type(e).__name__}), so nothing was compared with it"}
     out, n = {}, 0
     for p in m.parts:
         w = was.pop(p.pn, None)
         if w is None:
             out[p.pn] = "new since the last release"; continue
+        if _plain(p):
+            out[p.pn] = "NOT COMPARED: its fine detail isn't drawn in a preview"; continue
         if man.get("lib") == _lib_version() and w["sha1"] == _geom_hash(p.shape):
             continue
-        f = os.path.join(final, w["file"]); n += 1
+        f = os.path.join(final, w["file"]); n += 1; k = len(p.shape.faces())
         if not os.path.isfile(f) or sha(f) != man["files"].get(w["file"], {}).get("sha256"):
             out[p.pn] = "changed, and the released STEP isn't there as released to compare it with"
-        elif n > most or len(p.shape.faces()) > faces:
-            out[p.pn] = "changed; not compared (a long list or a detailed part: name it in CHANGE)"
+        elif n > most or k > faces:
+            out[p.pn] = f"CHANGED, NOT COMPARED ({f'it has {k} faces' if k > faces else f'{most} others were'}): python3 -m aigineer.edit compare {f} <its new STEP file>"
         else:
             r = compare(accepted(f), p.shape)
             if r["removed"] is None or r["cut"] or r["add"]:
@@ -522,17 +553,24 @@ def since(m, final, most=8, faces=500):
 
 
 def since_text(d):
-    L = []
+    if d is None:
+        return "there is none here to compare with"
+    L, no = [], [k for k, r in d.items() if isinstance(r, str) and "COMPARED" in r or not isinstance(r, str) and r["removed"] is None]
     for pn, r in d.items():
         if isinstance(r, str) or r["removed"] is None:
             L.append(f"{pn}: {r if isinstance(r, str) else r['problems'][0]}"); continue
         L.append(f"{pn}: {r['removed']:.4g} in^3 taken, {r['added']:.4g} added")
         for w, bits in (("taken", r["cut"]), ("added", r["add"])):
             L += [f"  {w} {q.volume:.3g} at {_at(q)}" for q in bits[:8]] + ([f"  and {len(bits) - 8} more {w}"] if len(bits) > 8 else [])
-    return "\n".join(L) or "no part differs from it"
+    return "\n".join(L + ([f"NOT ALL COMPARED: {len(no)} changed part(s) weren't ({', '.join(no)})"] if no else [])) or "no part differs from it"
 
 
 # ---------------- a build that stops short of a release ----------------
+def _plain(p):
+    """its fine detail (teeth, threads) isn't drawn yet, so it can't be held against a released part that has it"""
+    return p.detail is not None and not getattr(p, "_detailed", False)
+
+
 def moved_parts(m, released):
     """part numbers whose geometry differs from the release in this folder, or None if there is no whole release to compare with"""
     from .parts import _geom_hash, _lib_version
@@ -541,7 +579,7 @@ def moved_parts(m, released):
     except (OSError, ValueError):
         return None
     was = {k.split(" ")[0]: v["sha1"] for k, v in man["parts"].items()}
-    return [p.pn for p in m.parts if was.get(p.pn) != _geom_hash(p.shape)] + [k for k in was if k not in {p.pn for p in m.parts}] if man.get("parts") else None
+    return [p.pn for p in m.parts if was.get(p.pn) != _geom_hash(p.shape) and not _plain(p)] + [k for k in was if k not in {p.pn for p in m.parts}] if man.get("parts") else None
 
 
 def stop_short(m, stage, out_dir):
@@ -552,11 +590,8 @@ def stop_short(m, stage, out_dir):
     t0 = time.time(); root = os.path.join(out_dir, f"{m.name}.{stage}"); shutil.rmtree(root, ignore_errors=True); os.makedirs(root)
     c = getattr(m, "change_asked", None); moved = moved_parts(m, os.environ.get("AIGINEER_RELEASED", out_dir)); r, bad = None, []
     if c is not None:
-        r = m.change_result(); bad += r["problems"]
-        extra = [p for p in moved or [] if p != c["part"] and p not in (c.get("also") or ())]
-        if extra:
-            bad.append(f"{', '.join(extra)} changed too, and the change was to {c['part']}")
-    last = since(m, os.path.join(os.environ.get("AIGINEER_RELEASED", out_dir), m.name)); shown = next(((k, v) for k, v in last.items() if not isinstance(v, str) and v["removed"] is not None), None)
+        r, bad = contract(m, os.environ.get("AIGINEER_RELEASED", out_dir))
+    last = since(m, os.path.join(os.environ.get("AIGINEER_RELEASED", out_dir), m.name)); shown = next(((k, v) for k, v in (last or {}).items() if not isinstance(v, str) and v["removed"] is not None), None)
     chk, qual = [dict(kind="PREVIEW: clearance not checked")], {"PREVIEW": ["not checked: this is a drawing to look at"]}
     if stage == "check":
         chk, qual, _ = m.check_changed(detail=True)
@@ -576,15 +611,15 @@ def stop_short(m, stage, out_dir):
         print(f"no picture ({type(e).__name__}: {str(e)[:80]})")
     mr = m.mass_report()
     at = lambda p: [round(v, 4) for b in [p.shape.bounding_box()] for v in (b.min.X, b.max.X, b.min.Y, b.max.Y, b.min.Z, b.max.Z)]
-    d = dict(stage=stage, release=False, module=m.name, where={p.pn: dict(name=p.name, group=p.group, box=at(p)) for p in m.parts}, mass_lb=mr["mass_lb"], moved_parts=moved, not_agreed=bad, rebuilt=[f"{f}: {w}" for f, w, _ in bc.MISSES], reused=bc.STATS["hits"],
+    d = dict(stage=stage, release=False, module=m.name, where={p.pn: dict(name=p.name, group=p.group, box=at(p), src=getattr(p, "src", "") or "", bought=p.process == "bought") for p in m.parts}, mass_lb=mr["mass_lb"], moved_parts=moved, not_agreed=bad, rebuilt=[f"{f}: {w}" for f, w, _ in bc.MISSES], reused=bc.STATS["hits"],
              removed_in3=r and r["removed"], added_in3=r and r["added"], clearance=chk, quality=qual, review=getattr(m, "review", {}) if stage == "check" else {},
-             features=index(m, spec), drives={k: drives(m, k) or drives(m, k.rpartition(".")[0]) for k in getattr(spec, "EDIT", None) or {}}, seconds=dict(compare_and_check=round(t1 - t0, 1), pictures=round(time.time() - t1, 1)))
+             since={k: v if isinstance(v, str) else dict(taken=v["removed"], added=v["added"]) for k, v in (last or {}).items()}, features=index(m, spec), drives={k: drives(m, k) or drives(m, k.rpartition(".")[0]) for k in getattr(spec, "EDIT", None) or {}}, seconds=dict(compare_and_check=round(t1 - t0, 1), pictures=round(time.time() - t1, 1)))
     json.dump(d, open(os.path.join(root, "edit.json"), "w"), indent=1, default=str)
     print(f"{stage.upper()} (not a release) in {root}: mass {mr['mass_lb']} lb; redrawn: {', '.join(f.split('.')[-1] for f, _, _ in bc.MISSES) or 'nothing'}; {bc.STATS['hits']} from the cache; "
           f"parts that differ from the release: {'no release to compare with' if moved is None else ', '.join(moved) or 'none'}")
     if r:
         print(change_text(r, c["part"]))
-    if last or moved == []:
+    if last or last is None or moved == []:
         print("Since the last release, " + since_text(last))
     for b in bad[len(r["problems"]) if r else 0:]:
         print("  NOT AGREED:", b)
@@ -638,10 +673,13 @@ def try_patch(section, patch, check=False, spec_name="spec.py", every=False):
 
 
 def main(a=None):
-    P = argparse.ArgumentParser(prog="python3 -m aigineer.edit"); P.add_argument("do", choices=("map", "try", "accept", "undo")); P.add_argument("section"); P.add_argument("patch", nargs="?")
+    P = argparse.ArgumentParser(prog="python3 -m aigineer.edit"); P.add_argument("do", choices=("map", "try", "accept", "undo", "compare")); P.add_argument("section"); P.add_argument("patch", nargs="?")
     P.add_argument("--set", action="append", default=[]); P.add_argument("--check", action="store_true"); P.add_argument("--all", action="store_true"); P.add_argument("--by", default=""); P.add_argument("--spec", default="spec.py")
     o = P.parse_args(a); t0 = time.time(); sp = os.path.join(os.path.dirname(os.path.abspath(o.section)), o.spec)
     try:
+        if o.do == "compare":                          # two STEP files in one frame: a part too big for the automatic look, or one somebody changed elsewhere
+            r = compare(accepted(o.section), accepted(o.patch or "")); r["problems"] = [x for x in r["problems"] if "agreed" not in x]; print(change_text(r, os.path.basename(o.patch)))
+            print("\n".join(_few([f"  {w} {q.volume:.3g} at {_at(q)}" for w, b in (("taken", r["cut"]), ("added", r["add"])) for q in b], 20)) or "  the same solid"); return 1 if r["problems"] else 0
         if o.do == "map":
             here, work = copy_for_try(o.section, o.spec); from .buildcache import CACHE_DIR
             env = dict(os.environ, AIGINEER_STAGE="preview", AIGINEER_CACHE=os.path.abspath(CACHE_DIR), AIGINEER_RELEASED=os.path.join(here, "out"), AIGINEER_LIB=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
