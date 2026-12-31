@@ -124,19 +124,19 @@ def verify(root):
     return bad
 
 
-def _keep_others(old, new):
-    """Files a project put in the release folder itself go along; release files that this release no longer has do not."""
-    name = os.path.basename(os.path.abspath(new))
+def _keep_others(old, new, name=None):
+    """Files a project put in the release folder itself go along, a link as the link it is; release files that this release no longer has do not."""
+    name = name or os.path.basename(os.path.abspath(new))
     try:
         listed = set(json.load(open(os.path.join(old, "manifest.json"))).get("files", {}))
     except (OSError, ValueError):
         listed = set()
-    for d, _, fs in os.walk(old):
-        for f in fs:
+    for d, ds, fs in os.walk(old):
+        for f in fs + [x for x in ds if os.path.islink(os.path.join(d, x))]:
             p = os.path.join(d, f); rel = os.path.relpath(p, old).replace(os.sep, "/"); to = os.path.join(new, rel)
-            if rel in listed or rel in _names(name) or rel.split("/")[0] in OWNED or rel.endswith("_stripes.png") or os.path.exists(to):
+            if rel in listed or rel in _names(name) or rel.split("/")[0] in OWNED or rel.endswith("_stripes.png") or os.path.lexists(to):
                 continue
-            os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy2(p, to)
+            os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy2(p, to, follow_symlinks=False)
 
 
 def publish(staged, root):
@@ -146,6 +146,7 @@ def publish(staged, root):
         raise ReleaseError("not published: " + "; ".join(bad[:8]))
     prior = _beside(root, "prior")
     if os.path.isdir(root):
+        _keep_others(root, staged, os.path.basename(os.path.abspath(root)))      # before anything moves: a file that can't be carried over stops the release here, with the old one in place
         os.rename(root, prior)
     try:
         os.rename(staged, root)

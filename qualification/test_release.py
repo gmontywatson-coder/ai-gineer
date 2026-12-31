@@ -102,6 +102,40 @@ class Releases(Base):
             self.assertFalse(Path("out/m").exists())
 
 
+class Kept(Base):
+    """what a project keeps in its release folder itself: a note, or a link to one"""
+    def setUp(self):
+        super().setUp(); self.root = Path("out/m"); self.go(1); (self.root / "note.txt").write_text("ours")
+
+    def go(self, w):
+        m = A.Module("m"); m.add(bought("U-01", "Block", Box(w, 1, 1))); m.export("out", previews=False)
+
+    def width(self):
+        return import_step(str(next((self.root / "parts").glob("*.step")))).bounding_box().size.X / 25.4
+
+    def test_link_goes_along_as_a_link(self):
+        """also when what it points at is gone: that used to stop the export after the new files were in place, and every export after it"""
+        os.mkdir("shop"); os.symlink("/nowhere/shop.pdf", self.root / "gone.pdf"); os.symlink(os.path.abspath("shop"), self.root / "shop")
+        for w in (2, 3):
+            self.go(w); self.assertAlmostEqual(self.width(), w, 4); self.assertEqual(os.readlink(self.root / "gone.pdf"), "/nowhere/shop.pdf"); self.assertTrue((self.root / "shop").is_symlink())
+        self.assertEqual(release.verify(self.root), []); self.assertEqual((self.root / "note.txt").read_text(), "ours"); self.assertFalse(Path("out/.m.prior").exists())
+
+    def test_project_stuck_by_an_older_version(self):
+        os.symlink("/nowhere/shop.pdf", self.root / "gone.pdf"); os.rename(self.root, "out/.m.prior"); os.mkdir(self.root)
+        self.go(2); self.assertFalse(Path("out/.m.prior").exists()); self.assertAlmostEqual(self.width(), 2, 4); self.assertTrue((self.root / "gone.pdf").is_symlink())
+
+    def test_file_that_cannot_be_carried_over(self):
+        """nothing has moved yet: the last release is still the one in place"""
+        copy = release.shutil.copy2
+        def no(a, b, **k):
+            if str(a).endswith("note.txt"):
+                raise PermissionError(13, "Permission denied", str(a))
+            return copy(a, b, **k)
+        with patch.object(release.shutil, "copy2", no), self.assertRaises(PermissionError):
+            self.go(2)
+        self.assertAlmostEqual(self.width(), 1, 4); self.assertEqual(release.verify(self.root), []); self.assertFalse(Path("out/.m.prior").exists()); self.go(2); self.assertAlmostEqual(self.width(), 2, 4)
+
+
 class Mass(Base):
     def _m(self, cap):
         m = A.Module("m"); m.add(bought("U-01", "Pair", pair())); w = m.mass_report()["mass_lb"]
