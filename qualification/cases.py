@@ -445,7 +445,7 @@ FINDS = {
     # a 19 mm race in a bore 0.004 in small in radius, 0.19 in long
     ("bearing_fit", "bore"): [("overlap", "B-01", "B-02", math.pi * ((9.5 / 25.4) ** 2 - (9.5 / 25.4 - 0.004) ** 2) * 0.19)],
     ("bearing_fit", "stack"): [("STACKS", "race in bore")],
-    ("gear_interference", "close"): [("MESH", "centers 1.5700 apart")],
+    ("gear_interference", "close"): [("MESH", "centers 1.5700 apart"), ("overlap", "Q-21", "Q-22", None)],      # the layout and the drawn teeth both say so
     ("gear_interference", "far"): [("MESH", "centers 1.6600 apart")],
     ("gear_interference", "phase"): [("overlap", "Q-21", "Q-22", None)],
     ("thin_material", "milled"): [("T-01", "thin wall 0.012"), ("T-01", RAW)],
