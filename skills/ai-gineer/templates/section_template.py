@@ -40,6 +40,8 @@ if __name__ == "__main__":
               challenges=getattr(S, "CHALLENGES", None),             # givens questioned first (references/challenge.md)
               deleted=getattr(S, "DELETED", None))                   # step 2: what was cut, with its number
     m = build(m)
+    if getattr(S, "CHANGE", None):                        # a change to an accepted part: held to the zones it was agreed in
+        m.change(S.CHANGE, HERE)
     for k, v in getattr(S, "SERVICE", {}).items():        # service paths, frame interfaces, open space, decided sizes
         m.removal(k, v["moving"], v["path"], v.get("remove", ()), v.get("why", ""))
     for k, v in getattr(S, "INTERFACES", {}).items():

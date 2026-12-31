@@ -88,6 +88,12 @@ GAPS = {}
 # Packaging limits to report against
 LIMITS = dict(top=None, footprint=None, mass_lb=None)
 
+# Changing an accepted part (references/local-edits.md): what one revision may touch, and the values open to a patch
+CHANGE = None    # dict(part="C-01", asked="<their words>", by="<who, date>", base=dict(file="accepted/C-01.step", sha256="..."),
+                 #      may_cut={"<name>": (x0, x1, y0, y1, z0, z1)}, may_add={}, opens={}, keep={})
+EDIT = {         # "RELIEF.left.depth": dict(unit="in", least=0.04, most=0.12, why="what stops it at each end"),
+}
+
 OPEN = [
     # "Thread engagement in the cast boss: confirm Helicoil length (est)",
 ]

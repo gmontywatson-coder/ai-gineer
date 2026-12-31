@@ -1,0 +1,51 @@
+# Changing one thing in an accepted part
+
+Read this when a part was accepted and somebody wants something about it different: a new pocket, a depth, less material, a moved hole. The accepted
+part is the starting point. What they didn't mention is right as it is until somebody says otherwise, and that includes how it looks.
+
+## Before the first cut
+1. **Say what may change.** Read the SPEC, the accepted STEP and any note about the part. Then write `CHANGE` in the SPEC: the part, what was asked in
+   their words, the accepted file and its SHA-256, the zones where material may go or come, where the skin may be broken, and what has to stay (faces that
+   touch, bores and their axes, threads, the ribs that carry load). Work these out yourself. Ask only if two readings give a different part.
+2. **Doubt the change, not the whole design.** Does the request do what they want it for? Say so if it doesn't. A decision that was already questioned and
+   answered isn't opened again for a local edit. No new intake, outside research, second architecture or other builders.
+3. **If it doesn't fit in the zone, stop there.** Show the one conflict with its number ("the wall behind it would be 0.04; 0.09 is the least that holds")
+   and ask for the one thing that settles it. Don't widen the zone, change the process or restyle the outside to make it work.
+4. **A small edit can need serious proof.** What to check follows from where the material went: the load that ran through it, a wall, a seal, heat, how it
+   prints. Run those again on the new shape. Leave alone what the change can't reach.
+
+## Drawing it
+- Put the new feature on the finished accepted solid: `accepted(file, sha256)`, then one cutter or boss, then the cut. Don't redraw the old part to add to it.
+  If the source has to be rearranged first, it must give the accepted shape again before anything is changed.
+- Name what a person would want to change later, and no more: `@feature("relief.left", does="cut", datum=, check=)` on a function that draws one cutter from
+  numbers in the SPEC. It sits on `part_cache`: the other cutters and the old part load, and the cut that joins them runs again.
+- Break the new edges in the cutter (a flared mouth, round corners). A finish run over the whole part afterwards finds old edges too.
+- Place it from named planes and numbers. Where an existing face or edge is really needed, `pick(faces, test, n=1)` finds it by what it is and stops when the
+  answer isn't exactly one. Never by its place in a list.
+- A number that shapes more than one part is a shared decision. A number for one feature lives with that feature.
+
+## Look, check once, release once
+    python3 -m aigineer.edit try sec_x.py --set RELIEF.left.depth=2mm      drawn in a copy and compared: PREVIEW, nothing checked
+    python3 -m aigineer.edit try sec_x.py .try/patch.json --check          the working check on the one you picked: CHECKED
+    python3 -m aigineer.edit accept sec_x.py .try/patch.json               into spec.py. `undo` takes back that value and nothing else
+    python3 sec_x.py                                                       the release, with its full check, once
+
+New geometry has no patch yet: write it, then `AIGINEER_STAGE=preview python3 sec_x.py` (or `check`) draws and compares it the same way.
+`change.png` has before and after from one camera, what went (red) and came (green), and a section. Look at it, then show it. `CHANGE.md` and the gate say what
+was taken and added, apart, and fail on anything outside the zones, any skin opened that wasn't agreed, and any other part that moved.
+- A preview is a picture. Its numbers are geometry, not proof, and it is never handed over as a part.
+- A flag marked "the accepted part has this too" is reported and left. Fixing it changes something nobody asked for.
+- Solid volume is not resin. What a print uses also has supports and what stays in the pockets; only the slicer or a scale knows.
+- Printed in resin: a pocket that a layer closes over, or that sits open side down on the plate, holds resin and pulls like a suction cup. The comparison names
+  new ones. It can't see vents, supports or the slicer's first layers, so open the file there before calling it printable.
+
+## Two people, or another tool
+- Values open to a patch are listed in the SPEC's `EDIT`, with unit, limits and why. A patch carries the value it was made on and what it was placed from, and
+  is refused when either has changed since: then look at both changes together. Text that merges cleanly still has to be built and checked.
+- `python3 -m aigineer.edit map sec_x.py` answers where a feature is controlled, what else reads that number and what to look at again, from the build itself.
+- `python3 -m aigineer.handoff pack sec_x.py --to <folder> --zip` makes a package somebody can edit without this conversation: source, SPEC, accepted and
+  released STEP files, map, guide, an example patch, every file's hash. It builds it once from its own folder and says if that didn't give the same part, or what
+  is missing. Read it before it goes out: comments and names go in as written.
+- With only a STEP file there is no history to edit. Keep it and its hash as the base, and add features on it as above. Don't say you recovered the original steps.
+- A released STEP that somebody changed by hand is kept beside the next release and named. Put their change into the source, or agree that it goes.
+- In Onshape, update the imported file and check the mates and derived parts after it (`references/onshape-collab.md`).

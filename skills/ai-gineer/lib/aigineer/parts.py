@@ -77,6 +77,9 @@ class Module:
         if part.mat not in MATERIALS:
             raise ValueError(f"{part.pn}: unknown material code {part.mat}")
         part.process = profiles.resolve(part.process)           # a name that moved into a profile stops here until it is chosen
+        from .buildcache import SHAPE_DEPS, SHAPE_SRC
+        part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md: asked before solids()
+        part.rests_on = SHAPE_DEPS.get(id(part.shape), {})      # hands back a new object for the same solid
         sols = part.shape.solids()
         if part.process == "bought" and len(sols) > 1 and all(x.is_valid for x in sols):
             part.shape = Compound(children=list(sols))       # a vendor STEP may hold several bodies
@@ -84,8 +87,6 @@ class Module:
             raise ValueError(f"{part.pn} {part.name}: must be one valid solid (got {len(sols)})")
         else:
             part.shape = sols[0]
-        from .buildcache import SHAPE_SRC
-        part.built_by = SHAPE_SRC.get(id(part.shape), "")       # the cached function that made it, for DEPENDS.md
         if part.detail is not None:
             part._plain, part._detailed = part.shape, False
         part.shape.label = part.full_name
@@ -142,6 +143,9 @@ class Module:
             probs = [x for x in probs if not x.startswith(REVIEW)]
             if rev:
                 self.review[p.pn] = rev
+            if probs and (getattr(self, "change_asked", None) or {}).get("part") == p.pn:
+                from .edit import already
+                probs = already(self, p, probs)
             if probs:
                 out[p.pn] = probs
         for pn, feats in getattr(self, "inherit", {}).items():
@@ -316,6 +320,21 @@ class Module:
         if deleted is not None:
             self.deleted_log = dict(deleted)     # SPEC DELETED (step 2)
 
+    def change(self, c, here="."):
+        """What this revision may change in one accepted part, from the SPEC's CHANGE (edit.py): the part it starts from, the zones where
+        material may go or come, and where the skin may be broken. Everything else has to be as it was, or the gate fails."""
+        from .buildcache import _Tracked
+        plain = lambda x: plain(object.__getattribute__(x, "_obj")) if isinstance(x, _Tracked) else {k: plain(v) for k, v in x.items()} if isinstance(x, dict) else x
+        self.change_asked, self.change_here, self._change = plain(c), here, None
+
+    def change_result(self):
+        """The comparison with the accepted part, made once for each shape of the part (edit.compare)."""
+        from . import edit
+        k = _geom_hash(self.get(self.change_asked["part"]).shape)
+        if not self._change or self._change[0] != k:
+            self._change = (k, edit.run_change(self, self.change_asked, self.change_here))
+        return self._change[1]
+
     def trace(self, fid, pns, how):
         """Say which parts deliver a SPEC function and how, in plain words. Printed in the report."""
         self.traces = getattr(self, "traces", {}); self.traces[fid] = (list(pns), how)
@@ -382,6 +401,11 @@ class Module:
                     f"{hit[1][2]:.2f}) {('- ' + why) if why else ''}")
             self.removal_ok = getattr(self, "removal_ok", {}); self.removal_ok[name] = \
                 not hit and bool(moving) and all(pn in have for pn in moving)
+        if getattr(self, "change_asked", None):
+            d = self.change_result()
+            if d["problems"]:
+                out.setdefault("CHANGE", []).extend(d["problems"])
+            self.review = getattr(self, "review", {}); self.review["CHANGE"] = [x for x in d["notes"] if x.startswith("PRINT")] or ["compared with the accepted part"]
         for name, body, holes, me, ref in getattr(self, "interfaces", []):
             if not any(p.pn == body for p in self.parts):
                 out.setdefault("INTERFACE", []).append(f"{name}: body {body} missing"); continue
@@ -643,10 +667,9 @@ class Module:
     def _write_depends(self, root):
         """DEPENDS.md: each SPEC entry and the parts built from it (from the part cache's record of what each part
         function read). Change one entry and these are the parts that rebuild and get a new STEP."""
-        from .buildcache import all_deps
         by = {}
         for p in self.parts:
-            for path in all_deps(getattr(p, "built_by", "")):
+            for path in getattr(p, "rests_on", {}):
                 by.setdefault(path.rstrip("?"), set()).add(p.pn)
         if not by:
             return
@@ -800,6 +823,9 @@ class Module:
         All of it is built and checked beside the last release and takes its place at the end (release.py): an export that
         stops, or a STEP file that doesn't read back as its part, leaves the last release as it was. Problems found by the
         checks don't stop an export: they are in check.json and report.md, as always."""
+        if os.environ.get("AIGINEER_STAGE"):          # a preview or a check of one edit: it never touches the release
+            from . import edit
+            return edit.stop_short(self, os.environ["AIGINEER_STAGE"], out_dir)
         final = os.path.join(out_dir, self.name)
         if not self.parts:
             raise ValueError(f"{self.name}: no parts to export")
@@ -817,6 +843,7 @@ class Module:
         perf.CLOCK.clear()
         os.makedirs(out_dir, exist_ok=True)
         root = release.stage(final)               # everything goes here first; the release before this one stays as it is
+        self.outside = release.outside_edits(final)   # a STEP somebody changed by hand since: kept beside the release, and said
         try:
             with perf.timed("draw fine detail"):
                 self.realize()                    # every export carries the real detail, and its full check sees it
@@ -824,6 +851,8 @@ class Module:
                 mr, chk, qual, changed = self._export_to(root, final, simple, previews)
             with perf.timed("verify and publish"):
                 release.publish(root, final)
+            for w in self.outside:
+                print("OUTSIDE EDIT:", w)
         finally:
             shutil.rmtree(root, ignore_errors=True)
         self.last_check_mode, self.last_quality = "full", qual
@@ -941,6 +970,16 @@ class Module:
             _put_json(cp, dict(lib=_lib_version(), rule=CLEARANCE_MOVING, entries=cache["new"]))
         except Exception:
             pass
+        if getattr(self, "outside", None):
+            self.review["OUTSIDE EDITS"] = list(self.outside)
+        if getattr(self, "change_asked", None) and self.change_result()["removed"] is not None:
+            from .edit import change_text, picture
+            c, d = self.change_asked, self.change_result()
+            open(os.path.join(root, "CHANGE.md"), "w").write(f"# {c.get('asked', 'change')}\n\nAgreed by: {c.get('by', 'nobody named')}\n\n```\n{change_text(d, c['part'])}\n```\n")
+            try:
+                picture(d, os.path.join(root, "change.png"), f"{self.name} {c['part']}: {c.get('asked', '')}")
+            except Exception as e:  # a picture is a convenience
+                print("change picture skipped:", e)
         result = dict(mass=mr, problems=chk, quality=qual, review=getattr(self, "review", {}))
         if os.getenv("AIGINEER_RESULT_ID"):
             result["job_id"] = os.environ["AIGINEER_RESULT_ID"]

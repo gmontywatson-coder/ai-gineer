@@ -100,6 +100,31 @@ def _holes(shape):
     return out
 
 
+def cups(shape, build, layers=48):
+    """Where a layer closes a ring round empty space while the part grows along `build` in a resin tank: it can pull on the film like a suction cup,
+    and hold resin. A section every 1/layers of the height, so a smaller one can be missed, and it knows nothing of vents drilled later.
+    -> [words], the same words for the same cup"""
+    from build123d import Face, Plane, Rectangle
+    d = Vector(*build).normalized(); b = shape.bounding_box(); c = [Vector(x, y, z) for x in (b.min.X, b.max.X) for y in (b.min.Y, b.max.Y) for z in (b.min.Z, b.max.Z)]
+    h = [p.dot(d) for p in c]; lo, hi = min(h), max(h); n = max(8, int(layers)); size = 4 * (b.max - b.min).length; mid = b.center(); found = []
+    for i in range(n):
+        at = lo + (hi - lo) * (i + 0.5) / n
+        sec = shape & (Plane(origin=mid + d * (at - mid.dot(d)), z_dir=d) * Rectangle(size, size))
+        for f in (sec.faces() if sec else []):
+            for w in f.inner_wires():
+                q = abs(Face(w).area); p = w.center() - d * w.center().dot(d)
+                if q < 0.003:
+                    continue
+                old = next((k for k in found if k["last"] == i - 1 and (k["at"] - p).length < 0.5 * math.sqrt(q)), None)
+                if old:
+                    old.update(last=i, most=max(old["most"], q), at=p)
+                else:
+                    found.append(dict(first=i, last=i, most=q, at=p))
+    s = (hi - lo) / n
+    return [f"closed ring from {k['first'] * s:.2f} to {(k['last'] + 1) * s:.2f} in above the {'plate, starting on the plate' if k['first'] == 0 else 'plate'}, {k['most']:.3f} sq in inside: "
+            "a suction cup and trapped resin unless it is vented and drains. Look at it in the slicer" for k in found]
+
+
 def printed_issues(part, proc):
     from .quality import REVIEW
     from .dfm import wall_probe, _tightest

@@ -31,6 +31,9 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - Builds that redo only what changed: `@part_cache` part functions keyed on their code, arguments and the SPEC
   numbers they read (DEPENDS.md lists what each number drives), plain and detail stages cached apart, unchanged
   STEP files kept, and `safe_fillet` that steps a radius down and logs every edge it could not blend.
+- Edits that stay where they were asked for: an accepted part is the starting point, `CHANGE` in the SPEC says where material may go or come, and
+  the gate compares old and new solids and fails on anything outside. A one-value change previews in a copy in seconds (`aigineer.edit`), with before,
+  after and what moved in one picture, and `aigineer.handoff` packs a section so another engineer can edit it from a clean folder.
 - Checks that run side by side and are never called clean when one is missing, exact geometry identities behind every saved
   result, a time report beside each export, one-page job summaries instead of log watching, focused SPEC views, and early checks
   against neighbouring sections' published solids (`references/running.md`, `qualification/`).
@@ -52,6 +55,7 @@ Comments, branches, assemblies and drawings stay in Onshape.
 - `agents/cad-section-builder.md`: a subagent for building sections in parallel.
 - `examples/idler_gear/`: a self-contained example and test (an idler gear on two bearings between two gears).
   Run `python3 examples/idler_gear/build.py`; output goes to `examples/idler_gear/out/` (git-ignored).
+- `examples/local_edit/`: two pockets added to an accepted part, and one depth tried in a copy (`python3 -m aigineer.edit try`).
 - `examples/checks/`: worked cases for the stress, stack-up, joint, bearing, drawing, sheet, package-stage, cache and smooth-shape checks
   (`python3 examples/checks/run.py`).
 

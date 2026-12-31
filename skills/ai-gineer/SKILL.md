@@ -14,7 +14,8 @@ It needs Python 3.10+ with `build123d` and `matplotlib` (`python3 -m pip install
 check also needs `gmsh` and `scikit-fem`; without them it says it was skipped and the hand calcs stand.
 Read `references/standards.md`, `references/decisions.md`, `references/challenge.md` and `references/form.md`
 before the first part of a session: decisions.md is the order of work and what exists, challenge.md is how inputs
-are questioned, form.md is how the survivors meet. Read
+are questioned, form.md is how the survivors meet. For a change to a part that is already accepted, read
+`references/local-edits.md` instead, and those only where it turns on them. Read
 `references/onshape-collab.md` before any drop to Onshape. Process knowledge is loaded on demand: open
 `references/knowledge/INDEX.md` and read only the file a part needs.
 
@@ -92,7 +93,10 @@ as the way to hit a want gets built while the want never gets written down.
   move them. Old code holds the old layout's workarounds (retries, patches, offsets for a part that has since
   moved), and each copy buries the next design under them. Write each section again from the SPEC, plain stage
   first. If the old code solved something hard, write down what it solved in the ledger and solve it again on
-  the new geometry. A small revision (a moved hole, a new thickness) edits in place.
+  the new geometry. A change to an accepted part (a pocket, a depth, less material) goes by
+  `references/local-edits.md`: what may change is a constraint, everything else stays as accepted, the new feature goes on
+  the finished part, one preview, one check, one release. The checked preview and the release are its two passes. It skips the
+  intake and research of a new design, never the checks of what the change can reach.
 - Feedback during the build gets the intake's treatment: a fix they propose is a candidate for the goal behind
   it. Name that goal, write it down if it is new, and build whichever way serves it and the other wants best
   (`references/intake.md`, Want, then proposal).
