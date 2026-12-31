@@ -183,5 +183,17 @@ class Choosing(unittest.TestCase):
         self.assertFalse(better_all_round(b, a, {"mass": "low"})); self.assertFalse(better_all_round(a, b, {"mass": "low"}))
 
 
+class VendorPlacement(unittest.TestCase):
+    """a body in a vendor file sits where the file says, in inches, whether its position is in its geometry or in its placement"""
+    def test_where_the_file_has_it(self):
+        with tempfile.TemporaryDirectory() as t:
+            mm = 25.4; turned = Pos(3 * mm, 1 * mm, 0) * Rot(0, 0, 90) * Box(2 * mm, 1 * mm, 1 * mm); f = os.path.join(t, "v.step")
+            export_step(turned, f); b = A.vendor_step(f).bounding_box()
+            for got, want in zip((b.min.X, b.max.X, b.min.Y, b.max.Y, b.min.Z, b.max.Z), (2.5, 3.5, 0, 2, -.5, .5)):
+                self.assertAlmostEqual(got, want, 5)
+            g = os.path.join(t, "two.step"); export_step(Compound(children=[Box(mm, mm, mm), Pos(5 * mm, 0, 0) * Rot(0, 90, 0) * Box(mm, mm, 2 * mm)]), g); s = A.vendor_step(g, x=1)
+            self.assertEqual([round(x.center().X, 4) for x in s.solids()], [1, 6]); self.assertAlmostEqual(s.volume, 3, 5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2, warnings="ignore")

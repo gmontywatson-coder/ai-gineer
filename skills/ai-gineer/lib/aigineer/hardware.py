@@ -75,17 +75,25 @@ def add_bearing(pn, bore, od, width, vendor, vpn, link, flange_od=None, flange_w
     BEARINGS[pn] = (bore, od, width, flange_od, flange_w, vendor, f"{vpn} ({link})", "doc")
 
 
+def to_inches(s, k=1 / 25.4):
+    """A shape read from a millimeter file, in inches and where the file has it. scale() alone leaves the shape's own placement in
+    millimeters, so a body placed 3 in from the origin would land 76 in from it."""
+    from build123d import Location, scale
+    at = s.location
+    out = scale(s.located(Location()), k)
+    p = at.position
+    return Location((p.X * k, p.Y * k, p.Z * k), tuple(at.orientation)) * out
+
+
 def vendor_step(path, x=0.0, y=0.0, z=0.0, rx=0.0, ry=0.0, rz=0.0, file_unit="mm"):
     """Import a vendor STEP (motor, servo, bearing, wheel) and place it in the global frame (inches).
     build123d reads STEP in mm; file_unit says what the file's own numbers mean: 'mm' (most vendors) is
     scaled to inches. Put the file in <module>/vendor/ and pass src=f"vendor STEP {name}" on the Part."""
-    from build123d import import_step, Pos, Rot, scale, Compound
+    from build123d import import_step, Pos, Rot, Compound
     from .buildcache import note_file
     note_file(path)                                    # a cached part that loads this STEP reruns if the file changes
     s = import_step(path)
-    if file_unit == "mm":
-        s = scale(s, 1 / 25.4)
-    sols = s.solids()
+    sols = [to_inches(x) if file_unit == "mm" else x for x in s.solids()]
     s = sols[0] if len(sols) == 1 else Compound(children=list(sols))
     VENDOR_VOL[os.path.basename(path)] = s.volume      # the quality gate checks the part was not cut or changed
     return Pos(x, y, z) * Rot(rx, ry, rz) * s
