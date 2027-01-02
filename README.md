@@ -5,6 +5,17 @@ metal, as STEP files for Onshape or any CAD program. AI-Gineer follows the engin
 challenges your constraints, cuts what isn't needed and looks for a better design than the one you asked for, then models
 the parts and checks them for CNC machining, 3D printing, sheet metal or casting.
 
+AI-Gineer is an open-source text-to-CAD plugin for Claude and Claude Code. It uses build123d to make parametric parts and assemblies, including parts for robots and FRC.
+
+**Install in Claude Code** directly from this repository:
+
+```
+/plugin marketplace add gmontywatson-coder/ai-gineer
+/plugin install ai-gineer@ai-gineer
+```
+
+For Claude on the web or desktop, and the Python libraries you need, see [Install](#install).
+
 ![A planetary gearbox designed by AI-Gineer, assembled and cut open to show the gears](examples/planetary_gearbox/gearbox.jpg)
 
 **The whole prompt:**
@@ -89,7 +100,7 @@ The checks find a lot, but they don't replace an engineer. Have a qualified pers
 hurt someone, and read the report's list of assumptions before you order parts.
 
 ## Install
-**From Claude's plugin directory:** if you're reading this in Claude, press the add button on this page.
+You can install AI-Gineer directly from this repository without using Claude's plugin directory.
 
 **In Claude on the web or desktop:** open Plugins, choose Add, then Add marketplace, enter `gmontywatson-coder/ai-gineer`
 and install AI-Gineer. Code execution has to be on in Settings, under Capabilities.
@@ -100,6 +111,8 @@ and install AI-Gineer. Code execution has to be on in Settings, under Capabiliti
 /plugin marketplace add gmontywatson-coder/ai-gineer
 /plugin install ai-gineer@ai-gineer
 ```
+
+**From Claude's plugin directory:** if you're reading this in Claude, press the add button on this page.
 
 **The CAD library.** AI-Gineer needs Python 3.12 or newer and two packages. Claude asks before it installs them, or you
 can do it yourself:

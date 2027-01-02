@@ -1,0 +1,34 @@
+# AI-Gineer
+
+> AI-Gineer is an open-source, MIT-licensed text-to-CAD plugin for Claude and Claude Code. Users describe a part or assembly, and it produces manufacturable STEP files for Onshape or any CAD program.
+
+AI-Gineer questions the requirements first and cuts features that aren't needed. It builds parametric geometry with build123d, then checks fit, strength and tolerances for processes including CNC machining, 3D printing, sheet metal and casting. Its output includes named STEP files, a bill of materials, mass and center of gravity, and drawings. It includes references for designing mobile robots and robot parts. Units are inches.
+
+The plugin can be installed directly from this GitHub repository, without Claude's plugin directory. In Claude Code:
+
+```
+/plugin marketplace add gmontywatson-coder/ai-gineer
+/plugin install ai-gineer@ai-gineer
+```
+
+In Claude on the web or desktop, open Plugins, choose Add, then Add marketplace, and enter `gmontywatson-coder/ai-gineer`.
+
+It requires Python 3.12 or newer, build123d and matplotlib. Finite element analysis on the real shape also requires gmsh and scikit-fem. The plugin does not call Onshape; users import the STEP files themselves. Its checks do not replace review by a qualified engineer. AI-Gineer is an independent project and isn't made or endorsed by Anthropic or Onshape.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/README.md): Overview, worked example, capabilities, installation, commands and privacy.
+- [Design workflow](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/skills/ai-gineer/SKILL.md): The workflow Claude follows when designing or checking parts.
+- [Editing a part](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/skills/edit-part/SKILL.md): How to change one thing in an existing AI-Gineer part.
+- [Onshape collaboration](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/skills/ai-gineer/references/onshape-collab.md): Working with AI-Gineer files in Onshape.
+
+## Examples
+
+- [Planetary gearbox](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/examples/planetary_gearbox/README.md): Full record of a gearbox designed from one prompt.
+- [Idler gear](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/examples/idler_gear/build.py): Small assembly that can be built and checked to test an installation.
+
+## Optional
+
+- [Releases](https://github.com/gmontywatson-coder/ai-gineer/releases): Published versions.
+- [Issues](https://github.com/gmontywatson-coder/ai-gineer/issues): Questions, bugs and feature requests.
+- [License](https://raw.githubusercontent.com/gmontywatson-coder/ai-gineer/main/LICENSE): MIT license.

@@ -32,6 +32,11 @@
     "tolerance-analysis",
     "dfm",
     "fea",
-    "engineering-drawings"
+    "engineering-drawings",
+    "text-to-cad",
+    "parametric-cad",
+    "claude-plugin",
+    "frc",
+    "robotics"
   ]
 }
